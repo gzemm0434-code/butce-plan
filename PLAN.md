@@ -147,39 +147,43 @@ Başlık, geri ok, 4 dönem filtresi, 2 büyük ortalanmış KPI kartı (`Toplam
 
 ---
 
-### 2.10. Borç & Taksit Takibi Ekranı
-Üstte uygulama adı ve sağda canlı **Kalan Bütçe** hapı, mor gradyan Borç Özeti kartı, `Borç Ekle` + ay seçici satırı, yatay kaydırılabilir 3 kategori kartı, arama kutusu, filtre çipleri, durum/sıralama açılır menüleri, **Güncel Borçlar** ve **Bekleyen Borçlar** listeleri yer alır.
+### 2.10. Borç & Taksit Takibi + Yeni Borç & Taksit Ekle
+Üstte uygulama adı ve sağda canlı **Kalan Bütçe** hapı, mor gradyan Borç Özeti kartı, `Borç Ekle` + ay seçici satırı, yatay kaydırılabilir 3 kategori kartı, arama kutusu, filtre çipleri, durum/sıralama açılır menüleri (**6 sıralama seçeneği**), **Güncel Borçlar**, **Bekleyen Borçlar** ve **Aylık Ödeme Takvimi** kartı yer alır.
 
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
-| **Borç Ekle** | Borç Ekleme modalını açar (Ad, Banka/Kurum, Tür, Toplam Tutar, Taksit Sayısı, Ödenen Taksit, Vade Günü, Bekleyen Borç anahtarı). |
-| **Ay Seçici Hap (`Aralık 2026` vb.)** | Önceki/sonraki yıla geçiş yapılabilen ay seçici modalını açar. |
+| **Borç Ekle** | Tam ekran **Yeni Borç & Taksit Ekle** sayfasını açar (`Kredi`, `Kredi Kartı`, `Kişisel Borç` dinamik alanları, canlı **Taksit Hesaplama**, `3–60 Ay` hızlı seçim çipleri, `Ödeme Günü`, `Ödenen Taksit`, isteğe bağlı bekleyen borç / başlangıç tarihi takvimi). |
+| **Ay Seçici Hap (`Aralık 2026` vb.)** | Önceki/sonraki yıla geçiş yapılabilen ay seçici modalını açar ve takvimi senkronize eder. |
 | **Kategori Özet Kartları (`Kredi`, `Kredi Kartı`, `Kişisel Borç`)** | İlgili kategoriye göre borç listesini hızlıca filtreler. |
-| **Arama Çubuğu** | Borç adı veya banka adına göre anlık arama yapar. |
+| **Arama Çubuğu** | Borç adı, açıklama veya banka adına göre anlık arama yapar. |
 | **Filtre Çipleri (`Tümü`, `Kredi`, `Kredi Kartı`, `Kişisel Borç`)** | Aktif kategori filtresini değiştirir. |
 | **Durum Açılır Menüsü** | `Tüm Durumlar`, `Aktif`, `Ödendi` veya `Gecikmiş` filtresini açar. |
-| **Sıralama Açılır Menüsü** | `Vade: Yakın → Uzak`, `Vade: Uzak → Yakın`, `Tutar: Yüksek → Düşük` veya `Tutar: Düşük → Yüksek` sıralamasını seçer. |
-| **Plan** | İlgili borcun tüm taksit tarihlerini, tutarlarını ve ödendi/bekliyor durumlarını gösteren **Ödeme Planı** modalını açar. |
+| **Sıralama Açılır Menüsü (6 Seçenek)** | `Vade: Yakın → Uzak`, `Vade: Uzak → Yakın`, `Tutar: Düşük → Yüksek`, `Tutar: Yüksek → Düşük`, `Taksit: Az → Çok`, `Taksit: Çok → Az`. |
+| **Plan** | **Taksit Planı** alt panelini açar (yeşil `Ödendi` ve beyaz `Bekliyor` satırları; satıra dokununca ödendi/bekliyor durumu anlık değişir). |
 | **Sil** | Onay aldıktan sonra borcu kalıcı olarak siler. |
+| **Geri Al (`↩`)** | Ödenen taksit sayısı > 0 ise onay alarak son ödenen taksiti geri alır. |
 | **`+ 1 Taksit Öde`** | Ödenen taksit sayısını 1 artırır; kullanıcı isterse aynı anda ilgili tutarı gider işlemi olarak bütçeye de kaydeder. |
-| **Aktif Et** (Bekleyen Borçlarda) | Bekleyen borcu **Güncel Borçlar** listesine taşır. |
+| **Bekleyen Borç Kartı** | `Başlangıç` tarihi ve `Beklemede` rozeti gösterir; dokununca **Aktif Et**, **Plan** veya **Sil** seçenekleri açılır. |
+| **Aylık Ödeme Takvimi (`< Ara 2026 >`)** | Seçili aydaki tüm planlı borç ödemelerini listeler; satıra dokununca ilgili borcun **Taksit Planı** panelini açar. |
 
 ---
 
-### 2.11. Ayarlar Ekranı
-Profil kartı, Pro rozeti/bannerı, Dil & Bölge, Tercihler ve Veri Yönetimi bölümlerinden oluşur.
+### 2.11. Ayarlar & Profil Ekranı
+Üstte mor avatarlı selamlama (`Merhaba, {Ad}` / `Hoşgeldiniz`), **Profil Bilgileri** kartı, **Para Birimi / Maaş Ayarları / Uygulama Dili** kartı, **Gizlilik Tercihleri** kartı ve altta ortalanmış aksiyon butonlarından oluşur.
 
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
-| **Profil Düzenle** | Ad/Soyad, Aylık Maaş, Gelir Türü ve Maaş Günü güncelleme modalını açar. |
-| **Pro Banner / Planı Gör** | Paywall ekranını açar. |
-| **Dil (Language)** | **13 dilli** (Türkçe + 12 Tier 1 ülke dili) arama destekli Dil Seçim modalını açar; seçim anında tüm ekranları, grafikleri, tarihleri ve butonları günceller ve kaydeder. |
-| **Para Birimi** | Para birimi seçim modalını açar ve tutar formatlamasını günceller. |
-| **Tutarları Gizle (Anahtar)** | Gizlilik modunu açıp kapatır. |
+| **Kullanıcı Adı ve Soyadı** | Profil ve maaş düzenleme modalını açar. |
+| **Plan Değiş** | Abonelik / Paywall ekranını açar (`Pro Üyelik` veya `Ücretsiz Plan`). |
+| **`₺ TRY` / `$ USD` / `€ EUR` Hızlı Butonları** | Para birimini tek dokunuşla günceller. |
+| **`+ Diğer`** | Desteklenen 12 para birimini listeleyen arama destekli seçim modalını açar. |
+| **Maaş Ayarları → Güncelle** | Ad/Soyad, Aylık Maaş ve Maaş Günü güncelleme modalını açar. |
+| **Uygulama Dili → Değiştir** | **13 dilli** (Türkçe + 12 Tier 1 ülke dili) arama destekli Dil Seçim modalını açar; seçim anında tüm ekranları günceller. |
+| **Bakiyeleri Gizle (Anahtar)** | Tüm tutarları maskeler (`••••••`) veya gösterir. |
 | **Ödeme Hatırlatıcıları (Anahtar)** | Bildirim tercihini açıp kapatır ve saklar. |
-| **Örnek Verileri Yükle** | Seçili dil ve para biriminde örnek gelir, gider ve borç kayıtları ekler (uygulamayı hızlıca test etmek için). |
-| **Kurulumu Tekrarla** | Onboarding Adım 1 / 4 ekranına döner. |
-| **Tüm Verileri Sıfırla** | Onay penceresi sonrası tüm işlem, borç ve profil verilerini temizleyerek uygulamayı sıfırlar. |
+| **Örnek Verileri Yükle** | Seçili dil ve para biriminde örnek gelir, gider, güncel/bekleyen borç ve takvim kayıtları ekler. |
+| **Verileri Varsayılana Sıfırla** | Onay sonrası tüm profil, işlem ve borç verilerini temizler. |
+| **Çıkış Yap** | Onay sonrası kurulum (Onboarding Adım 1 / 4) ekranına döner. |
 
 ---
 

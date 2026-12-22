@@ -180,8 +180,9 @@ export interface InstallmentPlanItem {
 export function buildInstallmentSchedule(debt: Debt): InstallmentPlanItem[] {
   const total = Math.max(1, debt.totalInstallments);
   const amount = getMonthlyInstallment(debt);
-  const created = new Date(debt.createdAt);
-  const baseDate = Number.isNaN(created.getTime()) ? new Date() : created;
+  const anchorRaw = debt.startDate || debt.createdAt;
+  const parsed = new Date(anchorRaw);
+  const baseDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 
   const items: InstallmentPlanItem[] = [];
   for (let i = 0; i < total; i++) {
@@ -197,6 +198,37 @@ export function buildInstallmentSchedule(debt: Debt): InstallmentPlanItem[] {
     });
   }
   return items;
+}
+
+export interface MonthlyCalendarItem {
+  debt: Debt;
+  day: number;
+  amount: number;
+  installmentNumber: number;
+  paid: boolean;
+}
+
+export function getMonthlyCalendarItems(
+  debts: Debt[],
+  year: number,
+  monthIndex: number
+): MonthlyCalendarItem[] {
+  const items: MonthlyCalendarItem[] = [];
+  for (const debt of debts) {
+    const schedule = buildInstallmentSchedule(debt);
+    for (const inst of schedule) {
+      if (inst.dueDate.getFullYear() === year && inst.dueDate.getMonth() === monthIndex) {
+        items.push({
+          debt,
+          day: inst.dueDate.getDate(),
+          amount: inst.amount,
+          installmentNumber: inst.number,
+          paid: inst.paid,
+        });
+      }
+    }
+  }
+  return items.sort((a, b) => a.day - b.day);
 }
 
 export function getMonthlyInstallment(debt: Debt): number {
@@ -272,6 +304,13 @@ export function createSampleData(
     return d.toISOString();
   };
 
+  const monthAhead = (months: number, day: number) => {
+    const totalMonth = now.getMonth() + months;
+    const y = now.getFullYear() + Math.floor(totalMonth / 12);
+    const m = ((totalMonth % 12) + 12) % 12;
+    return new Date(y, m, Math.min(day, daysInMonth(y, m)), 9, 0, 0, 0).toISOString();
+  };
+
   const nextSalary = computeNextSalaryDate(salaryDay, now).toISOString();
 
   const transactions: Transaction[] = [
@@ -322,16 +361,19 @@ export function createSampleData(
     },
   ];
 
+  const dueCard = Math.min(28, Math.max(1, (now.getDate() + 5) % 28 || 28));
   const debts: Debt[] = [
     {
       id: generateId('debt'),
       name: translate(lang, 'sample_debtCard'),
       bankName: translate(lang, 'sample_bank'),
+      description: translate(lang, 'cat_groceries'),
       category: 'credit_card',
       totalAmount: roundAmt(16000),
       totalInstallments: 6,
       paidInstallments: 2,
-      dueDay: Math.min(28, Math.max(1, (now.getDate() + 5) % 28 || 28)),
+      dueDay: dueCard,
+      startDate: dayAgo(30),
       pending: false,
       createdAt: dayAgo(60),
     },
@@ -339,22 +381,27 @@ export function createSampleData(
       id: generateId('debt'),
       name: translate(lang, 'sample_debtLoan'),
       bankName: translate(lang, 'sample_bank'),
+      description: translate(lang, 'loanType_consumer'),
       category: 'loan',
       totalAmount: roundAmt(60000),
       totalInstallments: 12,
       paidInstallments: 3,
-      dueDay: Math.min(28, Math.max(1, (now.getDate() + 12) % 28 || 28)),
+      dueDay: 15,
+      startDate: dayAgo(60),
       pending: false,
       createdAt: dayAgo(90),
     },
     {
       id: generateId('debt'),
       name: translate(lang, 'sample_debtPersonal'),
-      category: 'personal',
-      totalAmount: roundAmt(5000),
-      totalInstallments: 2,
+      bankName: translate(lang, 'sample_bank'),
+      description: translate(lang, 'loanType_mortgage'),
+      category: 'loan',
+      totalAmount: roundAmt(16000),
+      totalInstallments: 12,
       paidInstallments: 0,
-      dueDay: Math.min(28, Math.max(1, (now.getDate() + 18) % 28 || 28)),
+      dueDay: 16,
+      startDate: monthAhead(2, 16),
       pending: true,
       createdAt: dayAgo(2),
     },

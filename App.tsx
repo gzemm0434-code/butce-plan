@@ -13,6 +13,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { FinanceProvider, useFinance } from './src/context/FinanceContext';
 import { I18nProvider, useI18n } from './src/i18n';
 import { AddChooserScreen } from './src/screens/AddChooserScreen';
+import { AddDebtScreen } from './src/screens/AddDebtScreen';
 import { AddTransactionScreen } from './src/screens/AddTransactionScreen';
 import { AllTransactionsScreen } from './src/screens/AllTransactionsScreen';
 import { DebtsScreen } from './src/screens/DebtsScreen';
@@ -135,6 +136,14 @@ const AppShell: React.FC = () => {
         </>
       );
     }
+    if (overlay.type === 'add_debt') {
+      return (
+        <>
+          <StatusBar style="dark" />
+          <AddDebtScreen onClose={() => setOverlay(null)} />
+        </>
+      );
+    }
     if (overlay.type === 'tx_detail') {
       return (
         <>
@@ -175,7 +184,9 @@ const AppShell: React.FC = () => {
             onOpenDebts={() => setActiveTab('debts')}
           />
         )}
-        {activeTab === 'debts' && <DebtsScreen />}
+        {activeTab === 'debts' && (
+          <DebtsScreen onOpenAddDebt={() => setOverlay({ type: 'add_debt' })} />
+        )}
         {activeTab === 'settings' && (
           <SettingsScreen onOpenPaywall={() => setShowPaywall(true)} />
         )}

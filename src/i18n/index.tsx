@@ -310,6 +310,29 @@ export function formatShortMonth(monthIndex: number, lang: LanguageCode): string
   return translate(lang, `monthShort_${safeMonth}` as TranslationKey);
 }
 
+export function formatShortMonthYear(year: number, monthIndex: number, lang: LanguageCode): string {
+  const safeMonth = ((monthIndex % 12) + 12) % 12;
+  const shortMonth = translate(lang, `monthShort_${safeMonth}` as TranslationKey);
+  if (lang === 'ja') return `${year}年${safeMonth + 1}月`;
+  if (lang === 'ko') return `${year}년 ${safeMonth + 1}월`;
+  return `${shortMonth} ${year}`;
+}
+
+export function formatDayMonth(isoOrDate: string | Date, lang: LanguageCode): string {
+  const date = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(date.getTime())) {
+    return String(isoOrDate);
+  }
+  const day = date.getDate();
+  const monthName = translate(lang, `month_${date.getMonth()}` as TranslationKey);
+  if (lang === 'ja') return `${date.getMonth() + 1}月${day}日`;
+  if (lang === 'ko') return `${date.getMonth() + 1}월 ${day}일`;
+  if (lang === 'en') return `${monthName} ${day}`;
+  if (lang === 'de' || lang === 'nb' || lang === 'da') return `${day}. ${monthName}`;
+  if (lang === 'es' || lang === 'pt') return `${day} de ${monthName}`;
+  return `${day} ${monthName}`;
+}
+
 export function formatMonthYear(year: number, monthIndex: number, lang: LanguageCode): string {
   const safeMonth = ((monthIndex % 12) + 12) % 12;
   const monthName = translate(lang, `month_${safeMonth}` as TranslationKey);
@@ -347,6 +370,8 @@ interface I18nContextValue {
   formatDate: (isoOrDate: string | Date) => string;
   formatShortDate: (isoOrDate: string | Date) => string;
   formatShortMonth: (monthIndex: number) => string;
+  formatShortMonthYear: (year: number, monthIndex: number) => string;
+  formatDayMonth: (isoOrDate: string | Date) => string;
   formatMonthYear: (year: number, monthIndex: number) => string;
   formatPercent: (percent: number, decimals?: number) => string;
 }
@@ -394,6 +419,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       formatDate: (isoOrDate) => formatDate(isoOrDate, language),
       formatShortDate: (isoOrDate) => formatShortDate(isoOrDate, language),
       formatShortMonth: (monthIndex) => formatShortMonth(monthIndex, language),
+      formatShortMonthYear: (year, monthIndex) => formatShortMonthYear(year, monthIndex, language),
+      formatDayMonth: (isoOrDate) => formatDayMonth(isoOrDate, language),
       formatMonthYear: (year, monthIndex) => formatMonthYear(year, monthIndex, language),
       formatPercent: (percent, decimals = 0) => formatPercent(percent, language, decimals),
     };

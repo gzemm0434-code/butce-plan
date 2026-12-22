@@ -21,7 +21,6 @@ import { useFinance } from '../context/FinanceContext';
 import {
   CURRENCIES,
   LANGUAGES,
-  getCurrencyMeta,
   useI18n,
   type CurrencyCode,
   type LanguageCode,
@@ -32,9 +31,15 @@ interface Props {
   onOpenPaywall: () => void;
 }
 
+const QUICK_CURRENCIES: { code: CurrencyCode; label: string }[] = [
+  { code: 'TRY', label: '₺ TRY' },
+  { code: 'USD', label: '$ USD' },
+  { code: 'EUR', label: '€ EUR' },
+];
+
 export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
   const insets = useSafeAreaInsets();
-  const { language, languageMeta, setLanguage, t, formatCurrency } = useI18n();
+  const { language, languageMeta, setLanguage, t } = useI18n();
   const {
     profile,
     updateProfile,
@@ -54,14 +59,14 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
   const [editSalaryDay, setEditSalaryDay] = useState(String(profile.salaryDay));
   const [editError, setEditError] = useState('');
 
-  const initials = useMemo(() => {
-    const parts = profile.fullName.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return 'BP';
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }, [profile.fullName]);
+  const displayName = profile.fullName.trim() || t('appName');
 
-  const currencyMeta = useMemo(() => getCurrencyMeta(profile.currency), [profile.currency]);
+  const membershipLabel = useMemo(() => {
+    if (!profile.isPro) return t('settings_freePlan');
+    if (profile.proPlan === 'weekly') return t('settings_proWeekly');
+    if (profile.proPlan === 'monthly') return t('settings_proMonthly');
+    return t('settings_proYearly');
+  }, [profile.isPro, profile.proPlan, t]);
 
   const languageOptions = useMemo<PickerOption<LanguageCode>[]>(
     () =>
@@ -133,12 +138,22 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
   };
 
   const handleResetAll = () => {
-    Alert.alert(t('settings_resetAllTitle'), t('settings_resetAllConfirm'), [
+    Alert.alert(t('settings_resetDefaultBtn'), t('settings_resetAllConfirm'), [
       { text: t('common_cancel'), style: 'cancel' },
       {
         text: t('common_delete'),
         style: 'destructive',
         onPress: resetAllData,
+      },
+    ]);
+  };
+
+  const handleLogout = () => {
+    Alert.alert(t('settings_logoutBtn'), t('settings_logoutConfirm'), [
+      { text: t('common_cancel'), style: 'cancel' },
+      {
+        text: t('common_confirm'),
+        onPress: restartOnboarding,
       },
     ]);
   };
@@ -149,172 +164,187 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>{t('settings_title')}</Text>
-        <Text style={styles.subtitle}>{t('settings_subtitle')}</Text>
-
-        {/* Profile Summary Card */}
-        <View style={[styles.profileCard, shadow.card]}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarText}>{initials}</Text>
-          </View>
-          <View style={styles.profileTextWrap}>
-            <Text style={styles.profileName} numberOfLines={1}>
-              {profile.fullName || t('appName')}
-            </Text>
-            <Text style={styles.profileMeta} numberOfLines={1}>
-              {t('settings_salarySummary', {
-                amount: formatCurrency(profile.monthlySalary, profile.currency, profile.privacyMode),
-                day: profile.salaryDay,
-              })}
-            </Text>
-          </View>
-          <TouchableOpacity style={styles.editPill} onPress={openEditModal} activeOpacity={0.75}>
-            <Text style={styles.editPillText}>{t('common_edit')}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Pro Banner */}
-        <TouchableOpacity activeOpacity={0.85} onPress={onOpenPaywall}>
+        {/* Top Greeting Row */}
+        <View style={styles.greetingRow}>
           <LinearGradient
-            colors={[colors.gradientStart, colors.gradientEnd]}
+            colors={[colors.gradientStart, colors.primaryDark]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={[styles.proBanner, shadow.card]}
+            style={[styles.avatarCircle, shadow.card]}
           >
-            <View style={styles.proIconWrap}>
-              <Ionicons name="ribbon-outline" size={24} color={colors.white} />
+            <Ionicons name="person" size={30} color={colors.white} />
+            <View style={styles.avatarMiniWallet}>
+              <Ionicons name="wallet" size={13} color={colors.primaryDark} />
             </View>
-            <View style={styles.proTextWrap}>
-              <Text style={styles.proTitle}>
-                {profile.isPro ? t('settings_proActiveTitle') : t('settings_proUpgradeTitle')}
-              </Text>
-              <Text style={styles.proDesc}>
-                {profile.isPro ? t('settings_proActiveDesc') : t('settings_proUpgradeDesc')}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.white} />
           </LinearGradient>
-        </TouchableOpacity>
-
-        {/* Language & Region */}
-        <Text style={styles.sectionHeader}>{t('settings_sectionLanguage')}</Text>
-        <View style={[styles.groupCard, shadow.card]}>
-          <TouchableOpacity
-            style={styles.row}
-            activeOpacity={0.75}
-            onPress={() => setLangModalVisible(true)}
-          >
-            <View style={styles.rowIconWrap}>
-              <Ionicons name="globe-outline" size={20} color={colors.primary} />
-            </View>
-            <View style={styles.rowTextWrap}>
-              <Text style={styles.rowTitle}>{t('settings_languageTitle')}</Text>
-              <Text style={styles.rowDesc}>{languageMeta.regionLabel}</Text>
-            </View>
-            <View style={styles.rowValueBadge}>
-              <Text style={styles.flagSmall}>{languageMeta.flag}</Text>
-              <Text style={styles.rowValueText}>{languageMeta.nativeName}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </TouchableOpacity>
-
-          <View style={styles.divider} />
-
-          <TouchableOpacity
-            style={styles.row}
-            activeOpacity={0.75}
-            onPress={() => setCurrencyModalVisible(true)}
-          >
-            <View style={styles.rowIconWrap}>
-              <Ionicons name="cash-outline" size={20} color={colors.primary} />
-            </View>
-            <View style={styles.rowTextWrap}>
-              <Text style={styles.rowTitle}>{t('settings_currencyTitle')}</Text>
-              <Text style={styles.rowDesc}>{currencyMeta.code}</Text>
-            </View>
-            <Text style={styles.rowValueOnly}>{currencyMeta.label}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </TouchableOpacity>
+          <View style={styles.greetingTextWrap}>
+            <Text style={styles.greetingName} numberOfLines={1}>
+              {t('home_greeting', { name: displayName })}
+            </Text>
+            <Text style={styles.greetingWelcome}>{t('settings_welcome')}</Text>
+          </View>
         </View>
 
-        {/* Preferences */}
-        <Text style={styles.sectionHeader}>{t('settings_sectionPreferences')}</Text>
-        <View style={[styles.groupCard, shadow.card]}>
-          <View style={styles.row}>
-            <View style={styles.rowIconWrap}>
-              <Ionicons name="eye-off-outline" size={20} color={colors.primary} />
+        <View style={styles.topDivider} />
+
+        {/* Page Title */}
+        <Text style={styles.pageTitle}>{t('settings_pageTitle')}</Text>
+        <Text style={styles.pageSubtitle}>{t('settings_pageSubtitle')}</Text>
+
+        {/* Card 1: Profile & Membership */}
+        <View style={[styles.card, shadow.card]}>
+          <Text style={styles.cardHeading}>{t('settings_profileCardTitle')}</Text>
+
+          <TouchableOpacity activeOpacity={0.7} onPress={openEditModal}>
+            <Text style={styles.fieldMuted}>{t('settings_fullNameLabel')}</Text>
+            <Text style={styles.nameValue}>{displayName}</Text>
+          </TouchableOpacity>
+
+          <View style={styles.cardDivider} />
+
+          <View style={styles.membershipRow}>
+            <View style={styles.membershipLeft}>
+              <View style={styles.membershipLabelRow}>
+                <Ionicons name="ribbon" size={18} color={colors.primary} />
+                <Text style={styles.membershipLabel}>{t('settings_membershipStatus')}</Text>
+              </View>
+              <Text style={styles.membershipValue}>{membershipLabel}</Text>
+              <Text style={styles.membershipSub}>
+                {profile.isPro ? t('settings_activeSubDesc') : t('settings_freeSubDesc')}
+              </Text>
             </View>
-            <View style={styles.rowTextWrap}>
-              <Text style={styles.rowTitle}>{t('settings_privacyTitle')}</Text>
-              <Text style={styles.rowDesc}>{t('settings_privacyDesc')}</Text>
+
+            <TouchableOpacity
+              style={styles.lavenderPillBtn}
+              activeOpacity={0.75}
+              onPress={onOpenPaywall}
+            >
+              <Text style={styles.lavenderPillText}>{t('settings_changePlan')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Card 2: Currency, Salary Settings & Language */}
+        <View style={[styles.card, shadow.card]}>
+          <Text style={styles.cardHeading}>{t('settings_currencyTitle')}</Text>
+          <View style={styles.currencyRow}>
+            {QUICK_CURRENCIES.map((cur) => {
+              const active = profile.currency === cur.code;
+              return (
+                <TouchableOpacity
+                  key={cur.code}
+                  style={[styles.currencyPill, active && styles.currencyPillActive]}
+                  activeOpacity={0.8}
+                  onPress={() => updateProfile({ currency: cur.code })}
+                >
+                  <Text style={styles.currencyPillText}>{cur.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={styles.moreCurBtn}
+              activeOpacity={0.75}
+              onPress={() => setCurrencyModalVisible(true)}
+            >
+              <Text style={styles.moreCurText}>{t('settings_otherCurrency')}</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.cardDivider} />
+
+          <View style={styles.settingActionRow}>
+            <View style={styles.settingActionTextWrap}>
+              <Text style={styles.cardHeading}>{t('settings_salarySettingsTitle')}</Text>
+              <Text style={styles.italicDesc}>{t('settings_salarySettingsDesc')}</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.lavenderPillBtn}
+              activeOpacity={0.75}
+              onPress={openEditModal}
+            >
+              <Text style={styles.lavenderPillText}>{t('settings_updateBtn')}</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.cardDivider} />
+
+          <View style={styles.settingActionRow}>
+            <View style={styles.settingActionTextWrap}>
+              <Text style={styles.cardHeading}>{t('settings_languageTitle')}</Text>
+              <Text style={styles.langInlineText}>
+                {languageMeta.flag} {languageMeta.nativeName}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.lavenderPillBtn}
+              activeOpacity={0.75}
+              onPress={() => setLangModalVisible(true)}
+            >
+              <Text style={styles.lavenderPillText}>{t('settings_changeBtn')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Card 3: Privacy Preferences */}
+        <View style={[styles.card, shadow.card]}>
+          <Text style={styles.cardHeading}>{t('settings_privacyCardTitle')}</Text>
+
+          <View style={styles.cardDivider} />
+
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleTextWrap}>
+              <Text style={styles.toggleTitle}>{t('settings_hideBalances')}</Text>
+              <Text style={styles.toggleDesc}>{t('settings_hideBalancesDesc')}</Text>
             </View>
             <Switch
               value={profile.privacyMode}
               onValueChange={togglePrivacyMode}
-              trackColor={{ false: colors.lavenderTint, true: colors.primary }}
+              trackColor={{ false: '#E2DEEC', true: colors.primary }}
               thumbColor={colors.white}
             />
           </View>
 
-          <View style={styles.divider} />
+          <View style={styles.cardDivider} />
 
-          <View style={styles.row}>
-            <View style={styles.rowIconWrap}>
-              <Ionicons name="notifications-outline" size={20} color={colors.primary} />
-            </View>
-            <View style={styles.rowTextWrap}>
-              <Text style={styles.rowTitle}>{t('settings_notificationsTitle')}</Text>
-              <Text style={styles.rowDesc}>{t('settings_notificationsDesc')}</Text>
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleTextWrap}>
+              <Text style={styles.toggleTitle}>{t('settings_notificationsTitle')}</Text>
+              <Text style={styles.toggleDesc}>{t('settings_notificationsDesc')}</Text>
             </View>
             <Switch
               value={profile.notificationsEnabled}
               onValueChange={toggleNotifications}
-              trackColor={{ false: colors.lavenderTint, true: colors.primary }}
+              trackColor={{ false: '#E2DEEC', true: colors.primary }}
               thumbColor={colors.white}
             />
           </View>
+
+          <View style={styles.cardDivider} />
+
+          <TouchableOpacity style={styles.sampleRow} activeOpacity={0.75} onPress={handleLoadSample}>
+            <Ionicons name="layers-outline" size={20} color={colors.income} />
+            <Text style={styles.sampleRowText}>{t('settings_loadSampleTitle')}</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
         </View>
 
-        {/* Data & App */}
-        <Text style={styles.sectionHeader}>{t('settings_sectionData')}</Text>
-        <View style={[styles.groupCard, shadow.card]}>
-          <TouchableOpacity style={styles.row} activeOpacity={0.75} onPress={handleLoadSample}>
-            <View style={[styles.rowIconWrap, { backgroundColor: colors.incomeSoft }]}>
-              <Ionicons name="layers-outline" size={20} color={colors.income} />
-            </View>
-            <View style={styles.rowTextWrap}>
-              <Text style={styles.rowTitle}>{t('settings_loadSampleTitle')}</Text>
-              <Text style={styles.rowDesc}>{t('settings_loadSampleDesc')}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        {/* Bottom Centered Buttons */}
+        <View style={styles.bottomActions}>
+          <TouchableOpacity
+            style={[styles.resetPillBtn, shadow.card]}
+            activeOpacity={0.85}
+            onPress={handleResetAll}
+          >
+            <Text style={styles.resetPillText}>{t('settings_resetDefaultBtn')}</Text>
           </TouchableOpacity>
 
-          <View style={styles.divider} />
-
-          <TouchableOpacity style={styles.row} activeOpacity={0.75} onPress={restartOnboarding}>
-            <View style={styles.rowIconWrap}>
-              <Ionicons name="refresh-outline" size={20} color={colors.primary} />
-            </View>
-            <View style={styles.rowTextWrap}>
-              <Text style={styles.rowTitle}>{t('settings_restartOnboardingTitle')}</Text>
-              <Text style={styles.rowDesc}>{t('settings_restartOnboardingDesc')}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </TouchableOpacity>
-
-          <View style={styles.divider} />
-
-          <TouchableOpacity style={styles.row} activeOpacity={0.75} onPress={handleResetAll}>
-            <View style={[styles.rowIconWrap, { backgroundColor: colors.expenseSoft }]}>
-              <Ionicons name="trash-outline" size={20} color={colors.expense} />
-            </View>
-            <View style={styles.rowTextWrap}>
-              <Text style={[styles.rowTitle, { color: colors.expense }]}>
-                {t('settings_resetAllTitle')}
-              </Text>
-              <Text style={styles.rowDesc}>{t('settings_resetAllDesc')}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.expense} />
+          <TouchableOpacity
+            style={styles.logoutPillBtn}
+            activeOpacity={0.8}
+            onPress={handleLogout}
+          >
+            <Ionicons name="log-out-outline" size={18} color={colors.primaryDark} />
+            <Text style={styles.logoutPillText}>{t('settings_logoutBtn')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -323,7 +353,7 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
         </Text>
       </ScrollView>
 
-      {/* Edit Profile Modal */}
+      {/* Edit Profile & Salary Modal */}
       <Modal
         visible={editModalVisible}
         transparent
@@ -422,175 +452,259 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 14,
-    paddingBottom: 100,
+    paddingBottom: 96,
   },
-  title: {
-    fontSize: 25,
-    fontWeight: '800',
-    color: colors.primaryDark,
-  },
-  subtitle: {
-    marginTop: 3,
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginBottom: 16,
-  },
-  profileCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+  greetingRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 16,
     marginBottom: 14,
   },
   avatarCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  avatarMiniWallet: {
+    position: 'absolute',
+    right: 2,
+    bottom: 2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: colors.lavenderSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
   },
-  avatarText: {
-    fontSize: 18,
+  greetingTextWrap: {
+    flex: 1,
+  },
+  greetingName: {
+    fontSize: 20,
+    fontWeight: '800',
+    fontStyle: 'italic',
+    color: colors.primaryDark,
+  },
+  greetingWelcome: {
+    fontSize: 13,
+    fontStyle: 'italic',
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  topDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginBottom: 16,
+  },
+  pageTitle: {
+    fontSize: 26,
     fontWeight: '800',
     color: colors.primaryDark,
   },
-  profileTextWrap: {
-    flex: 1,
-    paddingRight: 8,
+  pageSubtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 3,
+    marginBottom: 16,
   },
-  profileName: {
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 24,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 16,
+  },
+  cardHeading: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    marginBottom: 8,
+  },
+  fieldMuted: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: 6,
+    marginTop: 4,
+  },
+  nameValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    paddingVertical: 4,
+  },
+  cardDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 14,
+  },
+  membershipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  membershipLeft: {
+    flex: 1,
+  },
+  membershipLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  membershipLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  membershipValue: {
     fontSize: 17,
     fontWeight: '800',
     color: colors.textPrimary,
   },
-  profileMeta: {
+  membershipSub: {
     fontSize: 12,
     color: colors.textSecondary,
     marginTop: 2,
   },
-  editPill: {
+  lavenderPillBtn: {
     backgroundColor: colors.lavenderSoft,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
   },
-  editPillText: {
-    fontSize: 12,
+  lavenderPillText: {
+    fontSize: 13,
     fontWeight: '700',
     color: colors.primaryDark,
   },
-  proBanner: {
-    borderRadius: 22,
-    padding: 16,
+  currencyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
-    gap: 12,
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 6,
   },
-  proIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  currencyPill: {
+    backgroundColor: '#9178C2',
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 10,
   },
-  proTextWrap: {
-    flex: 1,
+  currencyPillActive: {
+    backgroundColor: colors.primaryDark,
   },
-  proTitle: {
+  currencyPillText: {
     color: colors.white,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  proDesc: {
-    color: 'rgba(255,255,255,0.86)',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  sectionHeader: {
     fontSize: 13,
-    fontWeight: '800',
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginBottom: 8,
-    marginLeft: 4,
+    fontWeight: '700',
   },
-  groupCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 18,
-    overflow: 'hidden',
+  moreCurBtn: {
+    backgroundColor: colors.lavenderSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
   },
-  row: {
+  moreCurText: {
+    color: colors.primaryDark,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  settingActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    justifyContent: 'space-between',
     gap: 10,
   },
-  rowIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: colors.lavenderSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowTextWrap: {
+  settingActionTextWrap: {
     flex: 1,
   },
-  rowTitle: {
+  italicDesc: {
+    fontSize: 13,
+    fontStyle: 'italic',
+    color: colors.textSecondary,
+    marginTop: -2,
+  },
+  langInlineText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    marginTop: -2,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  toggleTextWrap: {
+    flex: 1,
+  },
+  toggleTitle: {
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
   },
-  rowDesc: {
+  toggleDesc: {
     fontSize: 12,
     color: colors.textSecondary,
     marginTop: 2,
   },
-  rowValueBadge: {
+  sampleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.lavenderSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
+    gap: 10,
+    paddingVertical: 2,
   },
-  flagSmall: {
+  sampleRowText: {
+    flex: 1,
     fontSize: 14,
-  },
-  rowValueText: {
-    fontSize: 12,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: colors.textPrimary,
   },
-  rowValueOnly: {
-    fontSize: 13,
+  bottomActions: {
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 8,
+    marginBottom: 14,
+  },
+  resetPillBtn: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 30,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resetPillText: {
+    color: colors.white,
+    fontSize: 14,
     fontWeight: '700',
-    color: colors.primaryDark,
+    fontStyle: 'italic',
   },
-  divider: {
-    height: 1,
-    backgroundColor: colors.background,
-    marginLeft: 62,
+  logoutPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.lavenderSoft,
+    paddingHorizontal: 46,
+    height: 42,
+    borderRadius: 21,
+  },
+  logoutPillText: {
+    color: colors.primaryDark,
+    fontSize: 14,
+    fontWeight: '700',
   },
   versionText: {
     textAlign: 'center',
-    fontSize: 12,
+    fontSize: 11,
     color: colors.textMuted,
-    marginTop: 4,
-    marginBottom: 10,
   },
   modalBackdrop: {
     flex: 1,

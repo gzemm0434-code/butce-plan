@@ -44,11 +44,13 @@ export interface Debt {
   id: string;
   name: string;
   bankName?: string;
+  description?: string;
   category: DebtCategory;
   totalAmount: number;
   totalInstallments: number;
   paidInstallments: number;
   dueDay: number; // 1-31
+  startDate?: string; // ISO string
   pending?: boolean;
   createdAt: string;
 }
@@ -74,11 +76,18 @@ export interface FinanceState {
 
 export type MainTab = 'home' | 'stats' | 'debts' | 'settings';
 export type StatsPeriod = 'all' | 'month' | '3months' | '1year';
-export type DebtSort = 'due_soon' | 'due_late' | 'amount_high' | 'amount_low';
+export type DebtSort =
+  | 'due_soon'
+  | 'due_late'
+  | 'amount_low'
+  | 'amount_high'
+  | 'installments_low'
+  | 'installments_high';
 
 export type AppOverlay =
   | { type: 'add_chooser' }
   | { type: 'add_expense' }
   | { type: 'add_income' }
+  | { type: 'add_debt' }
   | { type: 'all_transactions' }
   | { type: 'tx_detail'; transactionId: string; returnTo: 'home' | 'all_transactions' };

@@ -2,13 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -27,21 +24,37 @@ import {
   computeBudgetSummary,
   daysUntilDue,
   getDebtStatus,
+  getMonthlyCalendarItems,
   getMonthlyInstallment,
   getPaidDebtAmount,
   getRemainingDebtAmount,
 } from '../utils/finance';
 
-export const DebtsScreen: React.FC = () => {
+interface Props {
+  onOpenAddDebt: () => void;
+}
+
+export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt }) => {
   const insets = useSafeAreaInsets();
-  const { language, t, formatCurrency, formatMonthYear, formatShortDate, formatPercent } = useI18n();
+  const {
+    language,
+    t,
+    formatCurrency,
+    formatDate,
+    formatDayMonth,
+    formatMonthYear,
+    formatShortMonth,
+    formatShortMonthYear,
+    formatPercent,
+  } = useI18n();
   const {
     profile,
     transactions,
     debts,
-    addDebt,
     activatePendingDebt,
     payDebtInstallment,
+    undoDebtInstallment,
+    toggleInstallmentPaid,
     deleteDebt,
   } = useFinance();
 
@@ -50,6 +63,9 @@ export const DebtsScreen: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
   const [monthModalVisible, setMonthModalVisible] = useState(false);
 
+  const [calYear, setCalYear] = useState(now.getFullYear());
+  const [calMonth, setCalMonth] = useState(now.getMonth());
+
   const [categoryFilter, setCategoryFilter] = useState<'all' | DebtCategory>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | DebtStatus>('all');
   const [sortBy, setSortBy] = useState<DebtSort>('due_soon');
@@ -57,19 +73,12 @@ export const DebtsScreen: React.FC = () => {
 
   const [statusModalVisible, setStatusModalVisible] = useState(false);
   const [sortModalVisible, setSortModalVisible] = useState(false);
-  const [planDebt, setPlanDebt] = useState<Debt | null>(null);
+  const [planDebtId, setPlanDebtId] = useState<string | null>(null);
 
-  // Add debt modal
-  const [addModalVisible, setAddModalVisible] = useState(false);
-  const [debtName, setDebtName] = useState('');
-  const [debtBankName, setDebtBankName] = useState('');
-  const [debtCategory, setDebtCategory] = useState<DebtCategory>('credit_card');
-  const [debtTotal, setDebtTotal] = useState('');
-  const [debtInstallments, setDebtInstallments] = useState('6');
-  const [debtPaid, setDebtPaid] = useState('0');
-  const [debtDueDay, setDebtDueDay] = useState('15');
-  const [debtPending, setDebtPending] = useState(false);
-  const [formError, setFormError] = useState('');
+  const planDebt = useMemo(
+    () => (planDebtId ? debts.find((d) => d.id === planDebtId) ?? null : null),
+    [planDebtId, debts]
+  );
 
   const budgetSummary = useMemo(
     () => computeBudgetSummary(transactions, profile.monthlySalary),
@@ -129,19 +138,36 @@ export const DebtsScreen: React.FC = () => {
         if (
           q &&
           !d.name.toLowerCase().includes(q) &&
-          !(d.bankName ?? '').toLowerCase().includes(q)
+          !(d.bankName ?? '').toLowerCase().includes(q) &&
+          !(d.description ?? '').toLowerCase().includes(q)
         ) {
           return false;
         }
         return true;
       })
       .sort((a, b) => {
-        if (sortBy === 'due_soon') return daysUntilDue(a.dueDay) - daysUntilDue(b.dueDay);
-        if (sortBy === 'due_late') return daysUntilDue(b.dueDay) - daysUntilDue(a.dueDay);
-        if (sortBy === 'amount_high') {
-          return getRemainingDebtAmount(b) - getRemainingDebtAmount(a);
+        switch (sortBy) {
+          case 'due_soon':
+            return daysUntilDue(a.dueDay) - daysUntilDue(b.dueDay);
+          case 'due_late':
+            return daysUntilDue(b.dueDay) - daysUntilDue(a.dueDay);
+          case 'amount_low':
+            return getRemainingDebtAmount(a) - getRemainingDebtAmount(b);
+          case 'amount_high':
+            return getRemainingDebtAmount(b) - getRemainingDebtAmount(a);
+          case 'installments_low':
+            return (
+              a.totalInstallments -
+              a.paidInstallments -
+              (b.totalInstallments - b.paidInstallments)
+            );
+          case 'installments_high':
+            return (
+              b.totalInstallments -
+              b.paidInstallments -
+              (a.totalInstallments - a.paidInstallments)
+            );
         }
-        return getRemainingDebtAmount(a) - getRemainingDebtAmount(b);
       });
   };
 
@@ -153,6 +179,11 @@ export const DebtsScreen: React.FC = () => {
   const filteredPending = useMemo(
     () => filterAndSort(pendingList),
     [pendingList, categoryFilter, statusFilter, searchQuery, sortBy]
+  );
+
+  const calendarItems = useMemo(
+    () => getMonthlyCalendarItems(debts, calYear, calMonth),
+    [debts, calYear, calMonth]
   );
 
   const statusOptions = useMemo<PickerOption<'all' | DebtStatus>[]>(
@@ -169,8 +200,10 @@ export const DebtsScreen: React.FC = () => {
     () => [
       { value: 'due_soon', label: t('debts_sortDueSoon') },
       { value: 'due_late', label: t('debts_sortDueLate') },
-      { value: 'amount_high', label: t('debts_sortAmountHigh') },
       { value: 'amount_low', label: t('debts_sortAmountLow') },
+      { value: 'amount_high', label: t('debts_sortAmountHigh') },
+      { value: 'installments_low', label: t('debts_sortInstLow') },
+      { value: 'installments_high', label: t('debts_sortInstHigh') },
     ],
     [t]
   );
@@ -187,58 +220,6 @@ export const DebtsScreen: React.FC = () => {
   const getSortLabel = (s: DebtSort) =>
     sortOptions.find((o) => o.value === s)?.label ?? t('debts_sortDueSoon');
 
-  const openAddModal = () => {
-    setDebtName('');
-    setDebtBankName('');
-    setDebtCategory('credit_card');
-    setDebtTotal('');
-    setDebtInstallments('6');
-    setDebtPaid('0');
-    setDebtDueDay('15');
-    setDebtPending(false);
-    setFormError('');
-    setAddModalVisible(true);
-  };
-
-  const handleSaveDebt = () => {
-    setFormError('');
-    if (!debtName.trim()) {
-      setFormError(t('debtModal_errorName'));
-      return;
-    }
-    const totalAmount = parseFloat(debtTotal.replace(/[^0-9.,]/g, '').replace(',', '.'));
-    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
-      setFormError(t('debtModal_errorAmount'));
-      return;
-    }
-    const totalInst = parseInt(debtInstallments.replace(/[^0-9]/g, ''), 10);
-    if (!Number.isFinite(totalInst) || totalInst < 1) {
-      setFormError(t('debtModal_errorInstallments'));
-      return;
-    }
-    const paidRaw = parseInt(debtPaid.replace(/[^0-9]/g, ''), 10);
-    const paidInst = Number.isFinite(paidRaw)
-      ? Math.max(0, Math.min(totalInst, paidRaw))
-      : 0;
-    const dueDay = parseInt(debtDueDay.replace(/[^0-9]/g, ''), 10);
-    if (!Number.isFinite(dueDay) || dueDay < 1 || dueDay > 31) {
-      setFormError(t('debtModal_errorDueDay'));
-      return;
-    }
-
-    addDebt({
-      name: debtName.trim(),
-      bankName: debtBankName.trim() || undefined,
-      category: debtCategory,
-      totalAmount,
-      totalInstallments: totalInst,
-      paidInstallments: paidInst,
-      dueDay,
-      pending: debtPending,
-    });
-    setAddModalVisible(false);
-  };
-
   const handlePayInstallment = (debt: Debt) => {
     const instAmt = formatCurrency(
       getMonthlyInstallment(debt),
@@ -247,7 +228,7 @@ export const DebtsScreen: React.FC = () => {
     );
     Alert.alert(
       t('debts_payConfirmTitle'),
-      t('debts_payConfirmMsg', { name: debt.name, amount: instAmt }),
+      t('debts_payConfirmMsg', { name: debt.bankName || debt.name, amount: instAmt }),
       [
         { text: t('common_cancel'), style: 'cancel' },
         {
@@ -262,8 +243,23 @@ export const DebtsScreen: React.FC = () => {
     );
   };
 
+  const handleUndoInstallment = (debt: Debt) => {
+    if (debt.paidInstallments <= 0) return;
+    Alert.alert(
+      t('debts_undoConfirmTitle'),
+      t('debts_undoConfirmMsg', { name: debt.bankName || debt.name }),
+      [
+        { text: t('common_cancel'), style: 'cancel' },
+        {
+          text: t('common_confirm'),
+          onPress: () => undoDebtInstallment(debt.id),
+        },
+      ]
+    );
+  };
+
   const handleDeleteDebt = (debt: Debt) => {
-    Alert.alert(t('debts_deleteTitle'), t('debts_deleteMsg', { name: debt.name }), [
+    Alert.alert(t('debts_deleteTitle'), t('debts_deleteMsg', { name: debt.bankName || debt.name }), [
       { text: t('common_cancel'), style: 'cancel' },
       {
         text: t('common_delete'),
@@ -273,10 +269,43 @@ export const DebtsScreen: React.FC = () => {
     ]);
   };
 
-  const scheduleItems = useMemo(() => (planDebt ? buildInstallmentSchedule(planDebt) : []), [planDebt]);
+  const handlePendingCardPress = (debt: Debt) => {
+    Alert.alert(debt.bankName || debt.name, debt.description || getCategoryLabel(debt.category), [
+      { text: t('common_cancel'), style: 'cancel' },
+      { text: t('debts_planBtn'), onPress: () => setPlanDebtId(debt.id) },
+      {
+        text: t('common_delete'),
+        style: 'destructive',
+        onPress: () => deleteDebt(debt.id),
+      },
+      {
+        text: t('debts_activateBtn'),
+        onPress: () => activatePendingDebt(debt.id),
+      },
+    ]);
+  };
 
-  const renderDebtCard = (debt: Debt, isPendingSection: boolean) => {
+  const stepCalendarMonth = (delta: number) => {
+    const total = calMonth + delta;
+    if (total < 0) {
+      setCalYear((y) => y - 1);
+      setCalMonth(11);
+    } else if (total > 11) {
+      setCalYear((y) => y + 1);
+      setCalMonth(0);
+    } else {
+      setCalMonth(total);
+    }
+  };
+
+  const scheduleItems = useMemo(
+    () => (planDebt ? buildInstallmentSchedule(planDebt) : []),
+    [planDebt]
+  );
+
+  const renderCurrentCard = (debt: Debt) => {
     const remainingAmt = getRemainingDebtAmount(debt);
+    const monthlyAmt = getMonthlyInstallment(debt);
     const pct =
       debt.totalInstallments > 0
         ? Math.round((debt.paidInstallments / debt.totalInstallments) * 100)
@@ -288,7 +317,13 @@ export const DebtsScreen: React.FC = () => {
         <View style={styles.debtCardTop}>
           <View style={styles.debtAvatar}>
             <Ionicons
-              name={debt.category === 'personal' ? 'person' : debt.category === 'credit_card' ? 'card' : 'business'}
+              name={
+                debt.category === 'personal'
+                  ? 'person'
+                  : debt.category === 'credit_card'
+                  ? 'card'
+                  : 'business'
+              }
               size={20}
               color={colors.primary}
             />
@@ -297,11 +332,9 @@ export const DebtsScreen: React.FC = () => {
             <Text style={styles.catBadgeText}>{getCategoryLabel(debt.category)}</Text>
           </View>
           <View style={styles.debtRightTop}>
-            <Text style={styles.debtNameTop} numberOfLines={1}>
-              {debt.name}
-            </Text>
+            <Text style={styles.monthlyMicro}>{t('debts_monthlyLabel')}</Text>
             <Text style={styles.debtTotalTop}>
-              {formatCurrency(debt.totalAmount, profile.currency, profile.privacyMode, 0)}
+              {formatCurrency(monthlyAmt, profile.currency, profile.privacyMode)}
             </Text>
           </View>
         </View>
@@ -310,8 +343,8 @@ export const DebtsScreen: React.FC = () => {
           <Text style={styles.debtBankTitle} numberOfLines={1}>
             {debt.bankName || debt.name}
           </Text>
-          <Text style={styles.debtSubInfo}>
-            {t('debts_dueDayLabel', { day: debt.dueDay })}
+          <Text style={styles.debtSubInfo} numberOfLines={1}>
+            {debt.description || debt.name}
           </Text>
         </View>
 
@@ -325,7 +358,7 @@ export const DebtsScreen: React.FC = () => {
           </Text>
           <Text style={styles.debtDueLabel}>
             {t('debts_remainingShort')}{' '}
-            {formatCurrency(remainingAmt, profile.currency, profile.privacyMode, 0)}
+            {formatCurrency(remainingAmt, profile.currency, profile.privacyMode)}
           </Text>
         </View>
 
@@ -345,7 +378,7 @@ export const DebtsScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.outlineBtn}
             activeOpacity={0.75}
-            onPress={() => setPlanDebt(debt)}
+            onPress={() => setPlanDebtId(debt.id)}
           >
             <Text style={styles.outlineBtnText}>{t('debts_planBtn')}</Text>
           </TouchableOpacity>
@@ -358,31 +391,97 @@ export const DebtsScreen: React.FC = () => {
             <Text style={styles.outlineBtnText}>{t('common_delete')}</Text>
           </TouchableOpacity>
 
-          {isPendingSection ? (
-            <TouchableOpacity
-              style={styles.solidActionBtn}
-              activeOpacity={0.82}
-              onPress={() => activatePendingDebt(debt.id)}
-            >
-              <Text style={styles.solidActionText}>{t('debts_activateBtn')}</Text>
-            </TouchableOpacity>
-          ) : status !== 'paid' ? (
-            <TouchableOpacity
-              style={styles.solidActionBtn}
-              activeOpacity={0.82}
-              onPress={() => handlePayInstallment(debt)}
-            >
-              <Text style={styles.solidActionText}>{t('debts_payOneBtn')}</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={[styles.statusBadge, { backgroundColor: colors.incomeSoft }]}>
-              <Text style={[styles.statusBadgeText, { color: colors.income }]}>
-                {t('debts_paidBadge')}
-              </Text>
-            </View>
-          )}
+          <View style={styles.rightActionsWrap}>
+            {debt.paidInstallments > 0 && (
+              <TouchableOpacity
+                style={styles.undoBtn}
+                activeOpacity={0.7}
+                onPress={() => handleUndoInstallment(debt)}
+                accessibilityLabel={t('debts_undoConfirmTitle')}
+              >
+                <Ionicons name="arrow-undo" size={18} color={colors.primary} />
+              </TouchableOpacity>
+            )}
+
+            {status !== 'paid' ? (
+              <TouchableOpacity
+                style={styles.solidActionBtn}
+                activeOpacity={0.82}
+                onPress={() => handlePayInstallment(debt)}
+              >
+                <Text style={styles.solidActionText}>{t('debts_payOneBtn')}</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={[styles.statusBadge, { backgroundColor: colors.incomeSoft }]}>
+                <Text style={[styles.statusBadgeText, { color: colors.income }]}>
+                  {t('debts_paidBadge')}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
       </View>
+    );
+  };
+
+  const renderPendingCard = (debt: Debt) => {
+    const startLabel = debt.startDate ? formatDate(debt.startDate) : formatDate(debt.createdAt);
+    return (
+      <TouchableOpacity
+        key={debt.id}
+        style={[styles.debtCard, shadow.card]}
+        activeOpacity={0.82}
+        onPress={() => handlePendingCardPress(debt)}
+      >
+        <View style={styles.debtCardTop}>
+          <View style={styles.debtAvatar}>
+            <Ionicons
+              name={
+                debt.category === 'personal'
+                  ? 'person'
+                  : debt.category === 'credit_card'
+                  ? 'card'
+                  : 'business'
+              }
+              size={20}
+              color={colors.primary}
+            />
+          </View>
+          <View style={styles.catBadge}>
+            <Text style={styles.catBadgeText}>{getCategoryLabel(debt.category)}</Text>
+          </View>
+          <View style={styles.debtRightTop}>
+            <Text style={styles.pendingNameTop} numberOfLines={1}>
+              {debt.name}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.pendingMidRow}>
+          <View style={styles.pendingMeta}>
+            <Text style={styles.debtBankTitle} numberOfLines={1}>
+              {debt.bankName || debt.name}
+            </Text>
+            <Text style={styles.debtSubInfo} numberOfLines={1}>
+              {debt.description || getCategoryLabel(debt.category)}
+            </Text>
+          </View>
+          <Text style={styles.pendingAmt}>
+            {formatCurrency(debt.totalAmount, profile.currency, profile.privacyMode, 0)}
+          </Text>
+        </View>
+
+        <View style={styles.pendingFooter}>
+          <View style={styles.startDatePill}>
+            <Text style={styles.startDateText}>
+              {t('debts_startLabel', { date: startLabel })}
+            </Text>
+          </View>
+          <View style={styles.waitingPill}>
+            <Text style={styles.waitingPillText}>{t('debts_pendingPill')}</Text>
+          </View>
+        </View>
+      </TouchableOpacity>
     );
   };
 
@@ -457,7 +556,7 @@ export const DebtsScreen: React.FC = () => {
             <Text style={styles.noticeText} numberOfLines={1}>
               {summary.upcomingDebt
                 ? t('debts_nextUpcoming', {
-                    name: summary.upcomingDebt.name,
+                    name: summary.upcomingDebt.bankName || summary.upcomingDebt.name,
                     day: summary.upcomingDebt.dueDay,
                   })
                 : t('debts_noUpcoming')}
@@ -470,7 +569,7 @@ export const DebtsScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.actionPill}
             activeOpacity={0.78}
-            onPress={openAddModal}
+            onPress={onOpenAddDebt}
           >
             <Text style={styles.actionPillText}>{t('debts_addDebt')}</Text>
           </TouchableOpacity>
@@ -610,13 +709,11 @@ export const DebtsScreen: React.FC = () => {
             <Text style={styles.emptyDesc}>{t('debts_emptyDesc')}</Text>
           </View>
         ) : (
-          <View style={styles.debtList}>
-            {filteredCurrent.map((debt) => renderDebtCard(debt, false))}
-          </View>
+          <View style={styles.debtList}>{filteredCurrent.map(renderCurrentCard)}</View>
         )}
 
         {/* Pending Debts */}
-        <Text style={[styles.sectionTitle, styles.pendingTitle]}>
+        <Text style={[styles.sectionTitle, styles.sectionTopGap]}>
           {t('debts_pendingDebts')}
         </Text>
 
@@ -625,33 +722,116 @@ export const DebtsScreen: React.FC = () => {
             <Text style={styles.emptyDesc}>{t('debts_emptyPending')}</Text>
           </View>
         ) : (
-          <View style={styles.debtList}>
-            {filteredPending.map((debt) => renderDebtCard(debt, true))}
-          </View>
+          <View style={styles.debtList}>{filteredPending.map(renderPendingCard)}</View>
         )}
+
+        {/* Monthly Payment Calendar */}
+        <View style={[styles.calendarCard, shadow.card]}>
+          <View style={styles.calendarHeader}>
+            <Text style={styles.calendarTitle}>{t('debts_calendarTitle')}</Text>
+            <View style={styles.calendarNav}>
+              <TouchableOpacity
+                onPress={() => stepCalendarMonth(-1)}
+                style={styles.calChevronBtn}
+              >
+                <Ionicons name="chevron-back" size={16} color={colors.primary} />
+              </TouchableOpacity>
+              <Text style={styles.calMonthLabel}>
+                {formatShortMonthYear(calYear, calMonth)}
+              </Text>
+              <TouchableOpacity
+                onPress={() => stepCalendarMonth(1)}
+                style={styles.calChevronBtn}
+              >
+                <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {calendarItems.length === 0 ? (
+            <Text style={styles.calEmptyText}>{t('debts_calendarEmpty')}</Text>
+          ) : (
+            <View style={styles.calList}>
+              {calendarItems.map((item) => (
+                <TouchableOpacity
+                  key={`${item.debt.id}_${item.installmentNumber}`}
+                  style={styles.calRow}
+                  activeOpacity={0.75}
+                  onPress={() => setPlanDebtId(item.debt.id)}
+                >
+                  <View
+                    style={[
+                      styles.calDateBadge,
+                      item.paid && { backgroundColor: colors.incomeSoft },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.calDayText,
+                        item.paid && { color: colors.income },
+                      ]}
+                    >
+                      {item.day}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.calMonText,
+                        item.paid && { color: colors.income },
+                      ]}
+                    >
+                      {formatShortMonth(calMonth)}
+                    </Text>
+                  </View>
+                  <View style={styles.calMeta}>
+                    <Text style={styles.calBankText} numberOfLines={1}>
+                      {item.debt.bankName || item.debt.name}
+                    </Text>
+                    <Text style={styles.calDescText} numberOfLines={1}>
+                      {item.debt.description || item.debt.name} • {item.installmentNumber}/
+                      {item.debt.totalInstallments}
+                    </Text>
+                  </View>
+                  <Text style={styles.calAmtText}>
+                    {formatCurrency(item.amount, profile.currency, profile.privacyMode, 0)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
       </ScrollView>
 
-      {/* Installment Payment Plan Modal */}
+      {/* Upgraded Installment Payment Plan Modal */}
       <Modal
         visible={Boolean(planDebt)}
         transparent
         animationType="slide"
-        onRequestClose={() => setPlanDebt(null)}
+        onRequestClose={() => setPlanDebtId(null)}
       >
         <View style={styles.modalBackdrop}>
-          <Pressable style={styles.modalOverlayTouch} onPress={() => setPlanDebt(null)} />
+          <Pressable style={styles.modalOverlayTouch} onPress={() => setPlanDebtId(null)} />
           <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 18) }]}>
             <View style={styles.sheetHandle} />
             <View style={styles.modalHeader}>
               <View style={styles.planTitleWrap}>
-                <Text style={styles.modalTitle}>{t('debts_planModalTitle')}</Text>
+                <Text style={styles.modalTitle} numberOfLines={1}>
+                  {planDebt
+                    ? t('debts_planTitleWithName', { name: planDebt.bankName || planDebt.name })
+                    : t('debts_planModalTitle')}
+                </Text>
                 {planDebt ? (
-                  <Text style={styles.planSubTitle}>{planDebt.bankName || planDebt.name}</Text>
+                  <Text style={styles.planSubTitle} numberOfLines={1}>
+                    {t('debts_planSubtitle', {
+                      desc: planDebt.description || planDebt.name,
+                      amount: formatCurrency(planDebt.totalAmount, profile.currency, profile.privacyMode),
+                      total: planDebt.totalInstallments,
+                    })}
+                  </Text>
                 ) : null}
               </View>
               <TouchableOpacity
-                style={styles.modalCloseBtn}
-                onPress={() => setPlanDebt(null)}
+                style={styles.planCloseBtn}
+                onPress={() => setPlanDebtId(null)}
               >
                 <Ionicons name="close" size={20} color={colors.textPrimary} />
               </TouchableOpacity>
@@ -661,172 +841,56 @@ export const DebtsScreen: React.FC = () => {
               data={scheduleItems}
               keyExtractor={(item) => String(item.number)}
               style={styles.planList}
+              contentContainerStyle={styles.planListContent}
               renderItem={({ item }) => (
-                <View style={styles.planRow}>
+                <TouchableOpacity
+                  style={[styles.planCard, item.paid && styles.planCardPaid]}
+                  activeOpacity={0.75}
+                  onPress={() => planDebt && toggleInstallmentPaid(planDebt.id, item.number)}
+                >
                   <View
                     style={[
-                      styles.planDot,
-                      { backgroundColor: item.paid ? colors.income : colors.lavenderTint },
+                      styles.planNumCircle,
+                      item.paid ? styles.planNumCirclePaid : styles.planNumCircleWait,
                     ]}
                   >
-                    <Ionicons
-                      name={item.paid ? 'checkmark' : 'time-outline'}
-                      size={14}
-                      color={item.paid ? colors.white : colors.primaryDark}
-                    />
-                  </View>
-                  <View style={styles.planMeta}>
-                    <Text style={styles.planRowTitle}>
-                      {t('debts_installmentItem', { num: item.number })}
-                    </Text>
-                    <Text style={styles.planRowDate}>{formatShortDate(item.dueDate)}</Text>
-                  </View>
-                  <View style={styles.planRight}>
-                    <Text style={styles.planRowAmt}>
-                      {formatCurrency(item.amount, profile.currency, profile.privacyMode)}
-                    </Text>
                     <Text
                       style={[
-                        styles.planRowStatus,
-                        { color: item.paid ? colors.income : colors.textSecondary },
+                        styles.planNumText,
+                        item.paid ? styles.planNumTextPaid : styles.planNumTextWait,
+                      ]}
+                    >
+                      {item.number}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.planDateLabel} numberOfLines={1}>
+                    {formatDayMonth(item.dueDate)}
+                  </Text>
+
+                  <Text style={styles.planAmtLabel}>
+                    {formatCurrency(item.amount, profile.currency, profile.privacyMode)}
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.planStatusPill,
+                      item.paid ? styles.planStatusPaid : styles.planStatusWait,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.planStatusText,
+                        item.paid ? styles.planStatusTextPaid : styles.planStatusTextWait,
                       ]}
                     >
                       {item.paid ? t('debts_statusPaid') : t('debts_statusWaiting')}
                     </Text>
                   </View>
-                </View>
+                </TouchableOpacity>
               )}
             />
           </View>
-        </View>
-      </Modal>
-
-      {/* Add Debt Modal */}
-      <Modal
-        visible={addModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAddModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            style={styles.modalOverlayTouch}
-            onPress={() => setAddModalVisible(false)}
-          />
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 18) }]}>
-              <View style={styles.sheetHandle} />
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>{t('debtModal_title')}</Text>
-                <TouchableOpacity
-                  style={styles.modalCloseBtn}
-                  onPress={() => setAddModalVisible(false)}
-                >
-                  <Ionicons name="close" size={20} color={colors.textPrimary} />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                <Text style={styles.fieldLabel}>{t('debtModal_nameLabel')}</Text>
-                <TextInput
-                  value={debtName}
-                  onChangeText={setDebtName}
-                  placeholder={t('debtModal_namePlaceholder')}
-                  placeholderTextColor={colors.textMuted}
-                  style={styles.input}
-                />
-
-                <Text style={styles.fieldLabel}>{t('debtModal_bankLabel')}</Text>
-                <TextInput
-                  value={debtBankName}
-                  onChangeText={setDebtBankName}
-                  placeholder={t('debtModal_bankPlaceholder')}
-                  placeholderTextColor={colors.textMuted}
-                  style={styles.input}
-                />
-
-                <Text style={styles.fieldLabel}>{t('debtModal_categoryLabel')}</Text>
-                <View style={styles.catPickRow}>
-                  {(['loan', 'credit_card', 'personal'] as DebtCategory[]).map((cat) => (
-                    <TouchableOpacity
-                      key={cat}
-                      style={[
-                        styles.catPickBtn,
-                        debtCategory === cat && styles.catPickBtnActive,
-                      ]}
-                      onPress={() => setDebtCategory(cat)}
-                    >
-                      <Text
-                        style={[
-                          styles.catPickText,
-                          debtCategory === cat && styles.catPickTextActive,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {getCategoryLabel(cat)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                <Text style={styles.fieldLabel}>{t('debtModal_totalLabel')}</Text>
-                <TextInput
-                  value={debtTotal}
-                  onChangeText={setDebtTotal}
-                  keyboardType="decimal-pad"
-                  placeholder="0.00"
-                  placeholderTextColor={colors.textMuted}
-                  style={styles.input}
-                />
-
-                <View style={styles.rowTwo}>
-                  <View style={styles.flexOne}>
-                    <Text style={styles.fieldLabel}>{t('debtModal_installmentsLabel')}</Text>
-                    <TextInput
-                      value={debtInstallments}
-                      onChangeText={(v) => setDebtInstallments(v.replace(/[^0-9]/g, ''))}
-                      keyboardType="number-pad"
-                      style={styles.input}
-                    />
-                  </View>
-                  <View style={styles.flexOne}>
-                    <Text style={styles.fieldLabel}>{t('debtModal_paidLabel')}</Text>
-                    <TextInput
-                      value={debtPaid}
-                      onChangeText={(v) => setDebtPaid(v.replace(/[^0-9]/g, ''))}
-                      keyboardType="number-pad"
-                      style={styles.input}
-                    />
-                  </View>
-                </View>
-
-                <Text style={styles.fieldLabel}>{t('debtModal_dueDayLabel')}</Text>
-                <TextInput
-                  value={debtDueDay}
-                  onChangeText={(v) => setDebtDueDay(v.replace(/[^0-9]/g, '').slice(0, 2))}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  style={styles.input}
-                />
-
-                <View style={styles.switchRow}>
-                  <Text style={styles.switchLabel}>{t('debtModal_pendingLabel')}</Text>
-                  <Switch
-                    value={debtPending}
-                    onValueChange={setDebtPending}
-                    trackColor={{ false: colors.lavenderTint, true: colors.primary }}
-                    thumbColor={colors.white}
-                  />
-                </View>
-
-                {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
-
-                <TouchableOpacity style={styles.saveBtn} onPress={handleSaveDebt}>
-                  <Text style={styles.saveBtnText}>{t('common_save')}</Text>
-                </TouchableOpacity>
-              </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
         </View>
       </Modal>
 
@@ -871,6 +935,8 @@ export const DebtsScreen: React.FC = () => {
                     style={[styles.monthCell, active && styles.monthCellActive]}
                     onPress={() => {
                       setSelectedMonth(idx);
+                      setCalYear(selectedYear);
+                      setCalMonth(idx);
                       setMonthModalVisible(false);
                     }}
                   >
@@ -1211,7 +1277,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: 12,
   },
-  pendingTitle: {
+  sectionTopGap: {
     marginTop: 22,
   },
   emptyCard: {
@@ -1282,18 +1348,16 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'flex-end',
   },
-  debtNameTop: {
-    fontSize: 12,
-    fontWeight: '700',
+  monthlyMicro: {
+    fontSize: 11,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    textDecorationLine: 'underline',
+    fontWeight: '600',
   },
   debtTotalTop: {
     fontSize: 16,
     fontWeight: '800',
     color: colors.primaryDark,
-    marginTop: 2,
+    marginTop: 1,
   },
   debtBodyBlock: {
     marginBottom: 12,
@@ -1341,7 +1405,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   outlineBtn: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
@@ -1353,8 +1417,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.primary,
   },
-  solidActionBtn: {
+  rightActionsWrap: {
     marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  undoBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.lavenderSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  solidActionBtn: {
     backgroundColor: colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -1366,7 +1443,6 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   statusBadge: {
-    marginLeft: 'auto',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
@@ -1374,6 +1450,148 @@ const styles = StyleSheet.create({
   statusBadgeText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  pendingNameTop: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    fontStyle: 'italic',
+    textDecorationLine: 'underline',
+  },
+  pendingMidRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    gap: 10,
+  },
+  pendingMeta: {
+    flex: 1,
+  },
+  pendingAmt: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  pendingFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  startDatePill: {
+    backgroundColor: colors.lavenderSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  startDateText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  waitingPill: {
+    backgroundColor: '#ECEBF0',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  waitingPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  calendarCard: {
+    marginTop: 22,
+    backgroundColor: colors.surface,
+    borderRadius: 24,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    gap: 8,
+  },
+  calendarTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  calendarNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  calChevronBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calMonthLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
+    minWidth: 68,
+    textAlign: 'center',
+  },
+  calEmptyText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    paddingVertical: 14,
+  },
+  calList: {
+    gap: 12,
+  },
+  calRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  calDateBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.lavenderSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calDayText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    lineHeight: 16,
+  },
+  calMonText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  calMeta: {
+    flex: 1,
+  },
+  calBankText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  calDescText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  calAmtText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.textPrimary,
   },
   modalBackdrop: {
     flex: 1,
@@ -1389,7 +1607,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
     paddingTop: 10,
-    maxHeight: '85%',
+    maxHeight: '82%',
   },
   sheetHandle: {
     width: 40,
@@ -1404,156 +1622,108 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 14,
+    gap: 10,
   },
   planTitleWrap: {
     flex: 1,
-    paddingRight: 10,
   },
   planSubTitle: {
     fontSize: 12,
     color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: 3,
   },
   modalTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  modalCloseBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.lavenderSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  planList: {
-    maxHeight: 380,
-  },
-  planRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.background,
-    gap: 12,
-  },
-  planDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  planMeta: {
-    flex: 1,
-  },
-  planRowTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  planRowDate: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  planRight: {
-    alignItems: 'flex-end',
-  },
-  planRowAmt: {
-    fontSize: 14,
+    fontSize: 18,
     fontWeight: '800',
     color: colors.primaryDark,
   },
-  planRowStatus: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginBottom: 6,
-    marginTop: 4,
-  },
-  input: {
-    height: 46,
-    borderRadius: 14,
+  planCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.background,
-    paddingHorizontal: 14,
-    fontSize: 15,
-    color: colors.textPrimary,
-    marginBottom: 10,
-  },
-  catPickRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 10,
-  },
-  catPickBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: colors.lavenderSoft,
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
-  catPickBtnActive: {
-    backgroundColor: colors.primary,
+  planList: {
+    maxHeight: 440,
   },
-  catPickText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primaryDark,
+  planListContent: {
+    gap: 10,
+    paddingBottom: 10,
   },
-  catPickTextActive: {
-    color: colors.white,
-  },
-  rowTwo: {
+  planCard: {
     flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     gap: 10,
   },
-  flexOne: {
-    flex: 1,
+  planCardPaid: {
+    backgroundColor: '#F1FCF6',
+    borderColor: '#C5EED7',
   },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.background,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 10,
-  },
-  switchLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  errorText: {
-    color: colors.expense,
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  saveBtn: {
-    marginTop: 8,
-    marginBottom: 8,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.primary,
+  planNumCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveBtnText: {
+  planNumCirclePaid: {
+    backgroundColor: '#12B981',
+  },
+  planNumCircleWait: {
+    backgroundColor: colors.lavenderSoft,
+  },
+  planNumText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  planNumTextPaid: {
     color: colors.white,
-    fontSize: 16,
+  },
+  planNumTextWait: {
+    color: colors.primaryDark,
+  },
+  planDateLabel: {
+    flex: 1,
+    fontSize: 14,
     fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  planAmtLabel: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginRight: 4,
+  },
+  planStatusPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  planStatusPaid: {
+    backgroundColor: '#DEF7EA',
+  },
+  planStatusWait: {
+    backgroundColor: colors.lavenderSoft,
+  },
+  planStatusText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  planStatusTextPaid: {
+    color: '#0D9668',
+  },
+  planStatusTextWait: {
+    color: colors.primaryDark,
   },
   centerBackdrop: {
     flex: 1,

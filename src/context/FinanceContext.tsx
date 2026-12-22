@@ -53,11 +53,13 @@ interface AddTransactionInput {
 interface AddDebtInput {
   name: string;
   bankName?: string;
+  description?: string;
   category: DebtCategory;
   totalAmount: number;
   totalInstallments: number;
   paidInstallments: number;
   dueDay: number;
+  startDate?: string;
   pending?: boolean;
 }
 
@@ -86,6 +88,8 @@ interface FinanceContextValue {
   addDebt: (input: AddDebtInput) => void;
   activatePendingDebt: (id: string) => void;
   payDebtInstallment: (id: string, recordAsExpense: boolean, lang: LanguageCode) => void;
+  undoDebtInstallment: (id: string) => void;
+  toggleInstallmentPaid: (id: string, installmentNumber: number) => void;
   deleteDebt: (id: string) => void;
   loadSampleData: (lang: LanguageCode) => void;
   resetAllData: () => void;
@@ -287,6 +291,29 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             transactions: nextTransactions,
           };
         });
+      },
+
+      undoDebtInstallment: (id) => {
+        setState((prev) => ({
+          ...prev,
+          debts: prev.debts.map((d) =>
+            d.id === id ? { ...d, paidInstallments: Math.max(0, d.paidInstallments - 1) } : d
+          ),
+        }));
+      },
+
+      toggleInstallmentPaid: (id, installmentNumber) => {
+        setState((prev) => ({
+          ...prev,
+          debts: prev.debts.map((d) => {
+            if (d.id !== id) return d;
+            const nextPaid =
+              installmentNumber <= d.paidInstallments
+                ? Math.max(0, installmentNumber - 1)
+                : Math.min(d.totalInstallments, installmentNumber);
+            return { ...d, paidInstallments: nextPaid };
+          }),
+        }));
       },
 
       deleteDebt: (id) => {
