@@ -1,0 +1,177 @@
+# BütçePlan — Mobil Uygulama Tasarım ve Ekran Planı
+
+## 1. Proje Özeti
+
+**BütçePlan**, Expo (React Native + TypeScript) ile geliştirilmiş, **Android ve iOS** uyumlu, modern mor/beyaz arayüzlü bir kişisel bütçe, gelir-gider ve borç/taksit takip uygulamasıdır.
+
+- **Paket / Bundle ID:** `com.gizemm04.butceplan`
+- **Teknoloji Yığını:** Expo SDK 54, React Native 0.81, React 19, TypeScript 5.9, `expo-linear-gradient`, `react-native-safe-area-context`, `@react-native-async-storage/async-storage`, `react-native-svg`, `@expo/vector-icons`
+- **Tasarım Dili:** Mor gradyan (`#8970C2` → `#522C8F`), yumuşak lavanta vurgular (`#F1ECF9`), beyaz kart yüzeyleri (`#FFFFFF`), gelir için yeşil (`#22A06B`), gider için mercan kırmızısı (`#DF5065`).
+- **Güvenli Alan (Safe Area) Desteği:** Tüm ekranlar `useSafeAreaInsets` ve `ScrollView` / `KeyboardAvoidingView` ile üst durum çubuğu ve alt gezinme çubuğuna çakışmayacak şekilde yapılandırılmıştır.
+- **Veri Saklama:** Tüm kullanıcı profili, işlemler, borçlar, dil ve tercih ayarları cihazda yerel olarak (`AsyncStorage`) saklanır.
+- **Çoklu Dil Desteği (Tier 1 + Türkçe):** Toplam **13 dil** desteklenir ve Ayarlar ekranından (veya Kurulum Adım 1'den) anlık olarak değiştirilebilir:
+  - Türkçe (`tr`), English (`en`), Deutsch (`de`), Français (`fr`), Español (`es`), Italiano (`it`), Nederlands (`nl`), Svenska (`sv`), Norsk (`nb`), Dansk (`da`), 日本語 (`ja`), 한국어 (`ko`), Português (`pt`).
+
+---
+
+## 2. Ekranlar, Butonlar ve Etkileşim Akışları
+
+### 2.1. Kurulum Adım 1 / 4 — Hoş Geldin & Dil Seçimi
+Kullanıcı uygulamayı ilk kez açtığında (veya Ayarlar'dan "Kurulumu Tekrarla" dediğinde) gösterilir. Üstte `%25` ilerleme çubuğu, ortada cüzdan illüstrasyonu ve uygulamanın 3 temel özelliği yer alır.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Dil Seçici Hap Buton (Bayrak + Dil Adı)** | 13 dilli arama destekli Dil Seçim Modalını açar; seçilen dil tüm uygulamaya anlık uygulanır ve kaydedilir. |
+| **Devam Et** | Kurulum Adım 2 / 4 (Ad ve Soyad) ekranına geçer. |
+
+---
+
+### 2.2. Kurulum Adım 2 / 4 — Ad ve Soyad
+Üstte geri butonu, `Adım 2 / 4`, `%50` ilerleme çubuğu, cüzdan illüstrasyonu, isim giriş kartı ve alt bilgi notu bulunur.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Geri (`<`)** | Adım 1 / 4 ekranına döner (Android donanım geri tuşuyla da aynı davranışı gösterir). |
+| **Adınız ve Soyadınız (Metin Kutusu)** | Kullanıcının adını ve soyadını alır; ana sayfadaki selamlamada ve profilde kullanılır. |
+| **Devam Et** | İsim boş değilse Adım 3 / 4 ekranına geçer; boşsa uyarı mesajı gösterir. |
+
+---
+
+### 2.3. Kurulum Adım 3 / 4 — Aylık Net Maaş, Para Birimi & Gelir Türü
+Üstte geri butonu, `Adım 3 / 4`, `%75` ilerleme çubuğu, büyük mor tutar girişi, para birimi seçici, hızlı seçim butonları ve iki gelir türü radyo kartı bulunur.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Geri (`<`)** | Adım 2 / 4 ekranına döner. |
+| **Para Birimi Açılır Butonu (ör. `TRY (₺) v`)** | Desteklenen 12 para birimini (`TRY`, `USD`, `EUR`, `GBP`, `CAD`, `AUD`, `CHF`, `JPY`, `KRW`, `SEK`, `NOK`, `DKK`) listeleyen modalı açar; seçilince tutar sembolü ve hızlı seçim tutarları güncellenir. |
+| **Gelir Tutarı Alanı** | Kullanıcının aylık net maaşını sayısal olarak girmesini sağlar. |
+| **Hızlı Tutar Butonları (3 Adet)** | Seçili para birimine uygun hazır maaş tutarlarını (ör. TRY için `₺30.000`, `₺50.000`, `₺70.000`) giriş alanına tek dokunuşla yazar. |
+| **Sabit Aylık Maaş Kartı** | Gelir türünü `'fixed'` (düzenli sabit maaş) olarak işaretler. |
+| **Değişken / Serbest Gelir Kartı** | Gelir türünü `'variable'` (esnek/manuel gelir) olarak işaretler. |
+| **Devam Et** | Geçerli tutar girilmişse (veya değişken gelir seçiliyse) Adım 4 / 4 ekranına geçer; aksi halde doğrulama uyarısı gösterir. |
+
+---
+
+### 2.4. Kurulum Adım 4 / 4 — Maaş Günü & Bir Sonraki Maaş Tarihi
+Üstte geri butonu, `Adım 4 / 4`, `%100` ilerleme çubuğu, gün giriş kartı, bir sonraki maaş tarihi önizleme kartı ve bilgi kutusu yer alır.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Geri (`<`)** | Adım 3 / 4 ekranına döner. |
+| **Maaş Günü Kutusu (1 - 31)** | Maaş gününü alır; geçerli bir değer (1–31) girildiğinde bir sonraki maaş tarihini (kısa aylarda ay sonuna hizalayarak) seçili dilde anlık hesaplayıp gösterir. Geçersizse uyarı metni gösterir. |
+| **Başlayalım** | Profili `AsyncStorage` içine kaydeder. Sabit maaş ve tutar > 0 ise mevcut ayın maaşını gelir olarak, bir sonraki ayın maaşını ise "Bekleyen İşlem" olarak ekler. Ardından Pro Abonelik / Paywall ekranını açar. |
+
+---
+
+### 2.5. Pro Abonelik / Paywall Ekranı
+Üstte kavisli mor alan içinde `PRO` rozeti, kapat (`X`) butonu, başlık ve 3 avantaj maddesi; altta 3 plan kartı ve aksiyon butonları bulunur.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Kapat (`X`)** | Paywall ekranını kapatıp Ana Sayfa'ya (veya Ayarlar'dan açıldıysa Ayarlar'a) döner. |
+| **Haftalık Plan Kartı** | Haftalık planı (`selectedPlan = 'weekly'`) seçer. |
+| **Aylık Plan Kartı** | Aylık planı (`selectedPlan = 'monthly'`) seçer. |
+| **Yıllık Plan Kartı (`EN AVANTAJLI`)** | Varsayılan seçili plandır; 3 günlük ücretsiz deneme ve tasarruf oranı vurgusuyla yıllık planı seçer. |
+| **Ücretsiz Denemeyi Başlat / Pro'ya Geç** | Demo modunda Pro durumunu aktif eder (`isPro = true`), onay mesajı gösterir ve Ana Sayfa'ya yönlendirir. |
+| **Ücretsiz Sürümle Devam Et** | Abonelik başlatmadan uygulamayı ücretsiz sürümle açar. |
+
+---
+
+### 2.6. Ana Sayfa (Bütçe Özeti)
+Üstte selamlama (`Merhaba, {Ad} 👋`), gizlilik göz ikonu, mor gradyan Bütçe Özeti kartı (halka ilerleme grafiği dahil), İstatistiklere geçiş kartı, Son Harcamalar, Bekleyen İşlemler ve ortalanmış yüzen `+` butonu yer alır.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Göz İkonu (Gizlilik Modu)** | Tüm para tutarlarını gizler (`••••••`) veya yeniden görünür hale getirir; tercih kalıcı olarak saklanır. |
+| **İstatistikleri Gör Kartı** | Alt sekme çubuğundaki İstatistikler sekmesine geçer. |
+| **Tümünü Gör** | Tüm İşlemler modalını açar (Tümü / Gelir / Gider filtreleme ve silme destekli). |
+| **Son Harcamalar Satırı** | İlgili işlemin detay/silme onay penceresini açar. |
+| **Bekleyen İşlemler Satırı** | İşlem aksiyon modalını açar: **Şimdi Onayla** (işlemi tamamlanmış olarak bakiyeye yansıtır) veya **Sil** (bekleyen listeden kaldırır). |
+| **Yüzen `+` Butonu (FAB)** | Yeni İşlem Ekleme modalını açar. |
+
+---
+
+### 2.7. Modallar: Yeni İşlem Ekleme & Tüm İşlemler
+- **Yeni İşlem Ekleme Modalı**
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Gelir / Gider Sekmeleri** | İşlem türünü değiştirir ve ilgili kategori ikonlarını günceller. |
+| **Bekleyen İşlem Anahtarı** | İşlemin hemen bakiyeye işlenmesini veya "Bekleyen İşlemler" listesine eklenmesini sağlar. |
+| **Tutar / Başlık / Not Alanları** | İşlem bilgilerini alır. |
+| **Kategori Seçim Izgarası** | Maaş, Yemek, Alışveriş, Giyim, Faturalar, Ulaşım, Sağlık, Eğlence, Eğitim, Serbest Çalışma veya Diğer kategorisini seçer. |
+| **Tarih Hızlı Seçim (Bugün / Dün / Yarın / +7 Gün)** | İşlem tarihini hızlıca ayarlar. |
+| **Kaydet** | İşlemi doğrular, kaydeder, bütçe özetini ve istatistikleri anlık günceller. |
+| **Kapat / Vazgeç** | Modalı değişiklik yapmadan kapatır. |
+
+- **Tüm İşlemler Modalı**
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Tümü / Gelir / Gider Filtreleri** | İşlem listesini türe göre süzer. |
+| **Çöp Kutusu (Sil)** | İlgili işlemi onay alarak listeden kaldırır ve bakiyeyi yeniden hesaplar. |
+| **Kapat (`X`)** | Modalı kapatır. |
+
+---
+
+### 2.8. İstatistikler Ekranı
+Dönem filtreleri, 3 özet KPI kartı, SVG halka (donut) grafik, gelir/gider karşılaştırma çubuğu ve kategori bazlı kırılım listesini içerir.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Bu Ay / Son 3 Ay / Tümü** | Tüm KPI değerlerini, donut grafiğini ve kategori kırılımını seçilen döneme göre yeniden hesaplar. |
+| **Kategori Satırı** | Kategoriye ait harcama tutarı ve toplam gider içindeki yüzdesini gösterir. |
+| **Borçlar Özet Kartı** | Borç & Taksit Takibi sekmesine geçer. |
+
+---
+
+### 2.9. Borç & Taksit Takibi Ekranı
+Üstte güvenli alana uygun başlık, mor gradyan Borç Özeti kartı, `Borç Ekle` + ay seçici satırı, yatay kaydırılabilir 3 kategori kartı, arama kutusu, kategori filtre çipleri, durum/sıralama açılır butonları ve `Güncel Borçlar` listesi yer alır.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Borç Ekle** | Borç Ekleme modalını açar (Ad, Tür, Toplam Tutar, Taksit Sayısı, Ödenen Taksit, Vade Günü). |
+| **Ay Seçici Hap (`Aralık 2026` vb.)** | Önceki/sonraki aya geçiş yapılabilen ay seçici modalını açar. |
+| **Kategori Özet Kartları (`Kredi`, `Kredi Kartı`, `Kişisel Borç`)** | İlgili kategoriye göre borç listesini hızlıca filtreler. |
+| **Arama Çubuğu** | Borç adı veya banka adına göre anlık arama yapar. |
+| **Filtre Çipleri (`Tümü`, `Kredi`, `Kredi Kartı`, `Kişisel Borç`)** | Aktif kategori filtresini değiştirir. |
+| **Durum Açılır Menüsü** | `Tüm Durumlar`, `Aktif`, `Ödendi` veya `Gecikmiş` filtresini açar. |
+| **Sıralama Açılır Menüsü** | `Vade: Yakın → Uzak`, `Vade: Uzak → Yakın`, `Tutar: Yüksek → Düşük` veya `Tutar: Düşük → Yüksek` sıralamasını seçer. |
+| **Taksit Öde** | Ödenen taksit sayısını 1 artırır; kullanıcı isterse aynı anda ilgili tutarı gider işlemi olarak bütçeye de kaydeder. |
+| **Sil (Çöp Kutusu)** | Onay aldıktan sonra borcu kalıcı olarak siler. |
+
+---
+
+### 2.10. Ayarlar Ekranı
+Profil kartı, Pro rozeti/bannerı, Dil & Bölge, Tercihler ve Veri Yönetimi bölümlerinden oluşur.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Profil Düzenle** | Ad/Soyad, Aylık Maaş, Gelir Türü ve Maaş Günü güncelleme modalını açar. |
+| **Pro Banner / Planı Gör** | Paywall ekranını açar. |
+| **Dil (Language)** | **13 dilli** (Türkçe + 12 Tier 1 ülke dili) arama destekli Dil Seçim modalını açar; seçim anında tüm ekranları, grafikleri, tarihleri ve butonları günceller ve kaydeder. |
+| **Para Birimi** | Para birimi seçim modalını açar ve tutar formatlamasını günceller. |
+| **Tutarları Gizle (Anahtar)** | Gizlilik modunu açıp kapatır. |
+| **Ödeme Hatırlatıcıları (Anahtar)** | Bildirim tercihini açıp kapatır ve saklar. |
+| **Örnek Verileri Yükle** | Seçili dil ve para biriminde örnek gelir, gider ve borç kayıtları ekler (uygulamayı hızlıca test etmek için). |
+| **Kurulumu Tekrarla** | Onboarding Adım 1 / 4 ekranına döner. |
+| **Tüm Verileri Sıfırla** | Onay penceresi sonrası tüm işlem, borç ve profil verilerini temizleyerek uygulamayı sıfırlar. |
+
+---
+
+## 3. Alt Gezinme Çubuğu (Tab Bar)
+
+| İkon / Sekme | Tıklanınca Ne Olur? |
+|---|---|
+| **Ana Sayfa (Ev)** | Bütçe özeti, son harcamalar ve bekleyen işlemler ekranına geçer. |
+| **İstatistikler (Grafik)** | Gelir-gider analizi ve kategori dağılımı ekranına geçer. |
+| **Borçlar (Kart)** | Borç ve taksit takibi ekranına geçer. |
+| **Ayarlar (Dişli)** | Profil, dil (Tier 1 + Türkçe), para birimi, tercihler ve veri yönetimi ekranına geçer. |
+
+---
+
+## 4. Derleme ve Dağıtım (`app.json` & `eas.json`)
+
+- **`app.json`:** `expo.owner` = `"gizemm04"`, `expo.extra.eas.projectId` = `"e208e2c0-84ec-44b4-ac8c-2de669804b2c"`, `expo.android.package` = `"com.gizemm04.butceplan"`.
+- **`eas.json`:** `package.json` ile aynı ana klasörde yer alır; `development`, `preview` ve `production` profillerinin **tamamında** `"android": { "buildType": "apk" }` tanımlıdır.
+- **Evrensel APK:** Release `.aab` paketi Google `bundletool --mode=universal` ile tek parça `.apk` dosyasına dönüştürülür, `zipalign` ile hizalanır ve Android `debug.keystore` kullanılarak `apksigner` ile imzalanır.

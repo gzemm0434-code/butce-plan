@@ -1,0 +1,311 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { CurrencyCode, LanguageCode } from '../i18n';
+import { translate } from '../i18n';
+import type {
+  Debt,
+  DebtCategory,
+  FinanceState,
+  IncomeType,
+  ProPlan,
+  Transaction,
+  TransactionCategory,
+  TransactionType,
+  UserProfile,
+} from '../types/finance';
+import { computeNextSalaryDate, createSampleData, generateId, getMonthlyInstallment } from '../utils/finance';
+
+const STORAGE_STATE_KEY = '@butceplan_state_v1';
+
+const defaultProfile: UserProfile = {
+  fullName: '',
+  monthlySalary: 50000,
+  currency: 'TRY',
+  incomeType: 'fixed',
+  salaryDay: 6,
+  onboardingCompleted: false,
+  isPro: false,
+  privacyMode: false,
+  notificationsEnabled: true,
+};
+
+const defaultState: FinanceState = {
+  profile: defaultProfile,
+  transactions: [],
+  debts: [],
+};
+
+interface AddTransactionInput {
+  title: string;
+  category: TransactionCategory;
+  type: TransactionType;
+  amount: number;
+  date: string;
+  pending: boolean;
+  note?: string;
+}
+
+interface AddDebtInput {
+  name: string;
+  category: DebtCategory;
+  totalAmount: number;
+  totalInstallments: number;
+  paidInstallments: number;
+  dueDay: number;
+}
+
+interface FinanceContextValue {
+  hydrated: boolean;
+  profile: UserProfile;
+  transactions: Transaction[];
+  debts: Debt[];
+  completeOnboarding: (
+    data: {
+      fullName: string;
+      monthlySalary: number;
+      currency: CurrencyCode;
+      incomeType: IncomeType;
+      salaryDay: number;
+    },
+    lang: LanguageCode
+  ) => void;
+  updateProfile: (patch: Partial<UserProfile>) => void;
+  togglePrivacyMode: () => void;
+  toggleNotifications: () => void;
+  activatePro: (plan: ProPlan) => void;
+  addTransaction: (input: AddTransactionInput) => void;
+  completePendingTransaction: (id: string) => void;
+  deleteTransaction: (id: string) => void;
+  addDebt: (input: AddDebtInput) => void;
+  payDebtInstallment: (id: string, recordAsExpense: boolean, lang: LanguageCode) => void;
+  deleteDebt: (id: string) => void;
+  loadSampleData: (lang: LanguageCode) => void;
+  resetAllData: () => void;
+  restartOnboarding: () => void;
+}
+
+const FinanceContext = createContext<FinanceContextValue | null>(null);
+
+export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<FinanceState>(defaultState);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(STORAGE_STATE_KEY)
+      .then((raw) => {
+        if (!active) return;
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<FinanceState>;
+          setState({
+            profile: { ...defaultProfile, ...(parsed.profile ?? {}) },
+            transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+            debts: Array.isArray(parsed.debts) ? parsed.debts : [],
+          });
+        }
+      })
+      .catch(() => {
+        // Keep clean default state
+      })
+      .finally(() => {
+        if (active) setHydrated(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    AsyncStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state)).catch(() => {
+      // Ignore persistence failures
+    });
+  }, [state, hydrated]);
+
+  const value = useMemo<FinanceContextValue>(() => {
+    return {
+      hydrated,
+      profile: state.profile,
+      transactions: state.transactions,
+      debts: state.debts,
+
+      completeOnboarding: (data, lang) => {
+        setState((prev) => {
+          const nextProfile: UserProfile = {
+            ...prev.profile,
+            ...data,
+            onboardingCompleted: true,
+          };
+
+          const seededTransactions: Transaction[] = [];
+          if (data.incomeType === 'fixed' && data.monthlySalary > 0 && prev.transactions.length === 0) {
+            const salaryTitle = translate(lang, 'sample_salary');
+            const nextPayday = computeNextSalaryDate(data.salaryDay);
+            seededTransactions.push({
+              id: generateId('tx'),
+              title: salaryTitle,
+              category: 'salary',
+              type: 'income',
+              amount: data.monthlySalary,
+              date: new Date().toISOString(),
+              pending: false,
+            });
+            seededTransactions.push({
+              id: generateId('tx'),
+              title: salaryTitle,
+              category: 'salary',
+              type: 'income',
+              amount: data.monthlySalary,
+              date: nextPayday.toISOString(),
+              pending: true,
+            });
+          }
+
+          return {
+            ...prev,
+            profile: nextProfile,
+            transactions: prev.transactions.length > 0 ? prev.transactions : seededTransactions,
+          };
+        });
+      },
+
+      updateProfile: (patch) => {
+        setState((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, ...patch },
+        }));
+      },
+
+      togglePrivacyMode: () => {
+        setState((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, privacyMode: !prev.profile.privacyMode },
+        }));
+      },
+
+      toggleNotifications: () => {
+        setState((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, notificationsEnabled: !prev.profile.notificationsEnabled },
+        }));
+      },
+
+      activatePro: (plan) => {
+        setState((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, isPro: true, proPlan: plan },
+        }));
+      },
+
+      addTransaction: (input) => {
+        const tx: Transaction = {
+          id: generateId('tx'),
+          ...input,
+        };
+        setState((prev) => ({
+          ...prev,
+          transactions: [tx, ...prev.transactions],
+        }));
+      },
+
+      completePendingTransaction: (id) => {
+        setState((prev) => ({
+          ...prev,
+          transactions: prev.transactions.map((tx) =>
+            tx.id === id ? { ...tx, pending: false, date: new Date().toISOString() } : tx
+          ),
+        }));
+      },
+
+      deleteTransaction: (id) => {
+        setState((prev) => ({
+          ...prev,
+          transactions: prev.transactions.filter((tx) => tx.id !== id),
+        }));
+      },
+
+      addDebt: (input) => {
+        const debt: Debt = {
+          id: generateId('debt'),
+          ...input,
+          createdAt: new Date().toISOString(),
+        };
+        setState((prev) => ({
+          ...prev,
+          debts: [debt, ...prev.debts],
+        }));
+      },
+
+      payDebtInstallment: (id, recordAsExpense, _lang) => {
+        setState((prev) => {
+          const target = prev.debts.find((d) => d.id === id);
+          if (!target || target.paidInstallments >= target.totalInstallments) {
+            return prev;
+          }
+          const updatedDebts = prev.debts.map((d) =>
+            d.id === id ? { ...d, paidInstallments: d.paidInstallments + 1 } : d
+          );
+          const nextTransactions = recordAsExpense
+            ? [
+                {
+                  id: generateId('tx'),
+                  title: target.name,
+                  category: 'bills' as TransactionCategory,
+                  type: 'expense' as TransactionType,
+                  amount: getMonthlyInstallment(target),
+                  date: new Date().toISOString(),
+                  pending: false,
+                },
+                ...prev.transactions,
+              ]
+            : prev.transactions;
+
+          return {
+            ...prev,
+            debts: updatedDebts,
+            transactions: nextTransactions,
+          };
+        });
+      },
+
+      deleteDebt: (id) => {
+        setState((prev) => ({
+          ...prev,
+          debts: prev.debts.filter((d) => d.id !== id),
+        }));
+      },
+
+      loadSampleData: (lang) => {
+        setState((prev) => {
+          const sample = createSampleData(prev.profile.currency, prev.profile.salaryDay, lang);
+          return {
+            ...prev,
+            transactions: [...sample.transactions, ...prev.transactions],
+            debts: [...sample.debts, ...prev.debts],
+          };
+        });
+      },
+
+      resetAllData: () => {
+        setState(defaultState);
+      },
+
+      restartOnboarding: () => {
+        setState((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, onboardingCompleted: false },
+        }));
+      },
+    };
+  }, [state, hydrated]);
+
+  return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
+};
+
+export function useFinance(): FinanceContextValue {
+  const ctx = useContext(FinanceContext);
+  if (!ctx) {
+    throw new Error('useFinance must be used within FinanceProvider');
+  }
+  return ctx;
+}
