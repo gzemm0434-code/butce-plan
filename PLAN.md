@@ -78,71 +78,95 @@ Kullanıcı uygulamayı ilk kez açtığında (veya Ayarlar'dan "Kurulumu Tekrar
 ---
 
 ### 2.6. Ana Sayfa (Bütçe Özeti)
-Üstte selamlama (`Merhaba, {Ad} 👋`), gizlilik göz ikonu, mor gradyan Bütçe Özeti kartı (halka ilerleme grafiği dahil), İstatistiklere geçiş kartı, Son Harcamalar, Bekleyen İşlemler ve ortalanmış yüzen `+` butonu yer alır.
+Üstte selamlama (`Merhaba, {Ad} 👋`), gizlilik göz ikonu, mor gradyan Bütçe Özeti kartı (zümrüt yeşili `%` halka ilerleme grafiği dahil), İstatistiklere geçiş kartı, Son Harcamalar, Bekleyen İşlemler ve ortalanmış yüzen `+` butonu yer alır.
 
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
 | **Göz İkonu (Gizlilik Modu)** | Tüm para tutarlarını gizler (`••••••`) veya yeniden görünür hale getirir; tercih kalıcı olarak saklanır. |
 | **İstatistikleri Gör Kartı** | Alt sekme çubuğundaki İstatistikler sekmesine geçer. |
-| **Tümünü Gör** | Tüm İşlemler modalını açar (Tümü / Gelir / Gider filtreleme ve silme destekli). |
-| **Son Harcamalar Satırı** | İlgili işlemin detay/silme onay penceresini açar. |
-| **Bekleyen İşlemler Satırı** | İşlem aksiyon modalını açar: **Şimdi Onayla** (işlemi tamamlanmış olarak bakiyeye yansıtır) veya **Sil** (bekleyen listeden kaldırır). |
-| **Yüzen `+` Butonu (FAB)** | Yeni İşlem Ekleme modalını açar. |
+| **Tümünü Gör** | **Tüm İşlemler** tam ekran sayfasını açar. |
+| **Son Harcamalar Satırı** | Seçili işlemin **İşlem Detayı** sayfasını açar. |
+| **Bekleyen İşlemler Satırı** | Seçili bekleyen işlemin **İşlem Detayı** sayfasını açar (buradan onaylanabilir veya silinebilir). |
+| **Yüzen `+` Butonu (FAB)** | **Harcama Ekle (Seçim)** ekranını açar (`Gider Ekle` / `Gelir Ekle`). |
 
 ---
 
-### 2.7. Modallar: Yeni İşlem Ekleme & Tüm İşlemler
-- **Yeni İşlem Ekleme Modalı**
+### 2.7. Harcama Ekle Seçim, Gider Ekle & Gelir Ekle Ekranları
+
+- **Harcama Ekle (Seçim Ekranı)**
 
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
-| **Gelir / Gider Sekmeleri** | İşlem türünü değiştirir ve ilgili kategori ikonlarını günceller. |
-| **Bekleyen İşlem Anahtarı** | İşlemin hemen bakiyeye işlenmesini veya "Bekleyen İşlemler" listesine eklenmesini sağlar. |
-| **Tutar / Başlık / Not Alanları** | İşlem bilgilerini alır. |
-| **Kategori Seçim Izgarası** | Maaş, Yemek, Alışveriş, Giyim, Faturalar, Ulaşım, Sağlık, Eğlence, Eğitim, Serbest Çalışma veya Diğer kategorisini seçer. |
-| **Tarih Hızlı Seçim (Bugün / Dün / Yarın / +7 Gün)** | İşlem tarihini hızlıca ayarlar. |
-| **Kaydet** | İşlemi doğrular, kaydeder, bütçe özetini ve istatistikleri anlık günceller. |
-| **Kapat / Vazgeç** | Modalı değişiklik yapmadan kapatır. |
+| **Geri (`←`)** | Ana Sayfa'ya döner. |
+| **Gider Ekle Kartı** | 10 gider kategorili **Gider Ekle (Harcamanı Gir)** ekranını açar. |
+| **Gelir Ekle Kartı** | 9 gelir kategorili **Gelir Ekle (Gelirini Gir)** ekranını açar. |
 
-- **Tüm İşlemler Modalı**
+- **Gider Ekle / Gelir Ekle Ekranları**
 
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
+| **Geri (`←`)** | **Harcama Ekle** seçim ekranına döner. |
+| **Tutar Alanı** | Seçili para birimi sembolüyle işlem tutarını alır. |
+| **Kategori Seçin Çipleri** | Gider için 10 kategori (`Kira`, `Borç/Kredi`, `Fatura`, `Market/Gıda`, `Giyim`, `Benzin/Ulaşım`, `Yeme/İçme`, `Eğlence/Abonelik`, `Sağlık`, `Diğer`); Gelir için 9 kategori (`Maaş`, `Prim/İkramiye`, `Kira`, `Ek Gelir`, `Yatırım`, `Freelance/Proje`, `Ek iş`, `Burs/Destek`, `Diğer`). |
+| **Tarih Seçin Kutusu** | Etkileşimli **Takvim Modalını** açar. Gelecek tarih seçilirse işlem otomatik olarak **Bekleyen İşlemler** listesine kaydedilir. |
+| **Açıklama (İsteğe Bağlı)** | İşlem detayında görüntülenecek not metnini alır. |
+| **Harcamayı Kaydet / Geliri Kaydet** | İşlemi doğrular, kaydeder ve Ana Sayfa bütçe özetini anlık günceller. |
+
+---
+
+### 2.8. Tüm İşlemler & İşlem Detayı Ekranları
+
+- **Tüm İşlemler**
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Geri (`←`)** | Ana Sayfa'ya döner. |
 | **Tümü / Gelir / Gider Filtreleri** | İşlem listesini türe göre süzer. |
-| **Çöp Kutusu (Sil)** | İlgili işlemi onay alarak listeden kaldırır ve bakiyeyi yeniden hesaplar. |
-| **Kapat (`X`)** | Modalı kapatır. |
+| **Tarih Seç (Takvim İkonu)** | Takvim modalını açarak işlemleri seçilen güne göre filtreler; aktif tarih rozetine dokunarak filtre temizlenir. |
+| **İşlem Satırı (`>`)** | İlgili işlemin **İşlem Detayı** ekranını açar. |
 
----
-
-### 2.8. İstatistikler Ekranı
-Dönem filtreleri, 3 özet KPI kartı, SVG halka (donut) grafik, gelir/gider karşılaştırma çubuğu ve kategori bazlı kırılım listesini içerir.
+- **İşlem Detayı**
 
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
-| **Bu Ay / Son 3 Ay / Tümü** | Tüm KPI değerlerini, donut grafiğini ve kategori kırılımını seçilen döneme göre yeniden hesaplar. |
-| **Kategori Satırı** | Kategoriye ait harcama tutarı ve toplam gider içindeki yüzdesini gösterir. |
+| **Geri (`←`)** | Önceki ekrana (Tüm İşlemler veya Ana Sayfa) döner. |
+| **Bilgi Kartları** | Tutar, Kategori, Tarih, İşlem Türü ve Açıklama (`Açıklama eklenmedi` durumu dahil) kartlarını gösterir. |
+| **Şimdi Onayla** (Bekleyen işlemlerde) | Bekleyen işlemi tamamlanmış olarak bakiyeye işler. |
+| **İşlemi Sil** | Onay penceresi sonrası işlemi kalıcı olarak siler ve önceki ekrana döner. |
+
+---
+
+### 2.9. İstatistikler Ekranı
+Başlık, geri ok, 4 dönem filtresi, 2 büyük ortalanmış KPI kartı (`Toplam Gelir`, `Toplam Gider`), 6 aylık **Aylık Özet** çift çizgi grafiği (`Gelir` & `Gider`), yan yana **Gider Kategori Dağılımı** halka grafiği ve kategori kırılım listesini içerir.
+
+| Buton / Öğe | Tıklanınca Ne Olur? |
+|---|---|
+| **Geri (`←`)** | Ana Sayfa'ya döner. |
+| **Tümü / Bu Ay / Son 3 Ay / 1 Yıl** | Tüm KPI kartlarını, trend grafiğini ve kategori dağılımını seçilen döneme göre yeniden hesaplar. |
 | **Borçlar Özet Kartı** | Borç & Taksit Takibi sekmesine geçer. |
 
 ---
 
-### 2.9. Borç & Taksit Takibi Ekranı
-Üstte güvenli alana uygun başlık, mor gradyan Borç Özeti kartı, `Borç Ekle` + ay seçici satırı, yatay kaydırılabilir 3 kategori kartı, arama kutusu, kategori filtre çipleri, durum/sıralama açılır butonları ve `Güncel Borçlar` listesi yer alır.
+### 2.10. Borç & Taksit Takibi Ekranı
+Üstte uygulama adı ve sağda canlı **Kalan Bütçe** hapı, mor gradyan Borç Özeti kartı, `Borç Ekle` + ay seçici satırı, yatay kaydırılabilir 3 kategori kartı, arama kutusu, filtre çipleri, durum/sıralama açılır menüleri, **Güncel Borçlar** ve **Bekleyen Borçlar** listeleri yer alır.
 
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
-| **Borç Ekle** | Borç Ekleme modalını açar (Ad, Tür, Toplam Tutar, Taksit Sayısı, Ödenen Taksit, Vade Günü). |
-| **Ay Seçici Hap (`Aralık 2026` vb.)** | Önceki/sonraki aya geçiş yapılabilen ay seçici modalını açar. |
+| **Borç Ekle** | Borç Ekleme modalını açar (Ad, Banka/Kurum, Tür, Toplam Tutar, Taksit Sayısı, Ödenen Taksit, Vade Günü, Bekleyen Borç anahtarı). |
+| **Ay Seçici Hap (`Aralık 2026` vb.)** | Önceki/sonraki yıla geçiş yapılabilen ay seçici modalını açar. |
 | **Kategori Özet Kartları (`Kredi`, `Kredi Kartı`, `Kişisel Borç`)** | İlgili kategoriye göre borç listesini hızlıca filtreler. |
 | **Arama Çubuğu** | Borç adı veya banka adına göre anlık arama yapar. |
 | **Filtre Çipleri (`Tümü`, `Kredi`, `Kredi Kartı`, `Kişisel Borç`)** | Aktif kategori filtresini değiştirir. |
 | **Durum Açılır Menüsü** | `Tüm Durumlar`, `Aktif`, `Ödendi` veya `Gecikmiş` filtresini açar. |
 | **Sıralama Açılır Menüsü** | `Vade: Yakın → Uzak`, `Vade: Uzak → Yakın`, `Tutar: Yüksek → Düşük` veya `Tutar: Düşük → Yüksek` sıralamasını seçer. |
-| **Taksit Öde** | Ödenen taksit sayısını 1 artırır; kullanıcı isterse aynı anda ilgili tutarı gider işlemi olarak bütçeye de kaydeder. |
-| **Sil (Çöp Kutusu)** | Onay aldıktan sonra borcu kalıcı olarak siler. |
+| **Plan** | İlgili borcun tüm taksit tarihlerini, tutarlarını ve ödendi/bekliyor durumlarını gösteren **Ödeme Planı** modalını açar. |
+| **Sil** | Onay aldıktan sonra borcu kalıcı olarak siler. |
+| **`+ 1 Taksit Öde`** | Ödenen taksit sayısını 1 artırır; kullanıcı isterse aynı anda ilgili tutarı gider işlemi olarak bütçeye de kaydeder. |
+| **Aktif Et** (Bekleyen Borçlarda) | Bekleyen borcu **Güncel Borçlar** listesine taşır. |
 
 ---
 
-### 2.10. Ayarlar Ekranı
+### 2.11. Ayarlar Ekranı
 Profil kartı, Pro rozeti/bannerı, Dil & Bölge, Tercihler ve Veri Yönetimi bölümlerinden oluşur.
 
 | Buton / Öğe | Tıklanınca Ne Olur? |

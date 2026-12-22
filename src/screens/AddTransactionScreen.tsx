@@ -1,0 +1,406 @@
+import React, { useMemo, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CalendarModal } from '../components/CalendarModal';
+import { ExpenseIllustration } from '../components/ExpenseIllustration';
+import { IncomeIllustration } from '../components/IncomeIllustration';
+import { useFinance } from '../context/FinanceContext';
+import { getCurrencyMeta, useI18n } from '../i18n';
+import { colors, shadow } from '../theme/colors';
+import type { TransactionCategory } from '../types/finance';
+import {
+  EXPENSE_CATEGORIES,
+  INCOME_CATEGORIES,
+  getCategoryLabelKey,
+  isFutureDate,
+} from '../utils/finance';
+
+interface Props {
+  mode: 'expense' | 'income';
+  onBack: () => void;
+  onSaved: () => void;
+}
+
+export const AddTransactionScreen: React.FC<Props> = ({ mode, onBack, onSaved }) => {
+  const insets = useSafeAreaInsets();
+  const { t, formatDate } = useI18n();
+  const { profile, addTransaction } = useFinance();
+
+  const isExpense = mode === 'expense';
+  const categories = isExpense ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+  const curMeta = useMemo(() => getCurrencyMeta(profile.currency), [profile.currency]);
+
+  const [amountText, setAmountText] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<TransactionCategory>(categories[0]);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
+  const [description, setDescription] = useState('');
+  const [calendarVisible, setCalendarVisible] = useState(false);
+  const [error, setError] = useState('');
+
+  const willBePending = selectedDate ? isFutureDate(selectedDate) : false;
+
+  const handleSave = () => {
+    setError('');
+    const normalized = amountText.replace(/[^0-9.,]/g, '').replace(',', '.');
+    const amount = parseFloat(normalized);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError(t('txModal_errorAmount'));
+      return;
+    }
+
+    const finalDate = selectedDate ?? new Date();
+    const pending = isFutureDate(finalDate);
+    const title = t(getCategoryLabelKey(selectedCategory));
+
+    addTransaction({
+      title,
+      category: selectedCategory,
+      type: mode,
+      amount,
+      date: finalDate.toISOString(),
+      pending,
+      note: description.trim() || undefined,
+    });
+    onSaved();
+  };
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.topBar}>
+          <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7}>
+            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={styles.topTitle}>
+            {isExpense ? t('addChooser_expenseTitle') : t('addChooser_incomeTitle')}
+          </Text>
+          <View style={styles.topSpacer} />
+        </View>
+
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom, 20) + 18 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.heroWrap}>
+            {isExpense ? (
+              <ExpenseIllustration size={102} />
+            ) : (
+              <IncomeIllustration size={102} />
+            )}
+            <Text style={styles.heroTitle}>
+              {isExpense ? t('addExpense_title') : t('addIncome_title')}
+            </Text>
+            <Text style={styles.heroSubtitle}>{t('addEntry_subtitle')}</Text>
+          </View>
+
+          <View style={[styles.formCard, shadow.card]}>
+            {/* Amount */}
+            <View style={styles.labelRow}>
+              <Ionicons name="card-outline" size={18} color={colors.primaryDark} />
+              <Text style={styles.fieldLabel}>{t('form_amount')}</Text>
+            </View>
+            <View style={styles.amountBox}>
+              <Text style={styles.currencySymbol}>{curMeta.symbol}</Text>
+              <TextInput
+                value={amountText}
+                onChangeText={(v) => {
+                  setAmountText(v);
+                  if (error) setError('');
+                }}
+                keyboardType="decimal-pad"
+                placeholder="0,00"
+                placeholderTextColor={colors.textMuted}
+                style={styles.amountInput}
+              />
+            </View>
+
+            {/* Category */}
+            <View style={styles.labelRow}>
+              <Ionicons name="grid-outline" size={18} color={colors.primaryDark} />
+              <Text style={styles.fieldLabel}>{t('form_selectCategory')}</Text>
+            </View>
+            <View style={styles.chipsWrap}>
+              {categories.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.catChip, active && styles.catChipActive]}
+                    activeOpacity={0.75}
+                    onPress={() => setSelectedCategory(cat)}
+                  >
+                    <Text style={[styles.catChipText, active && styles.catChipTextActive]}>
+                      {t(getCategoryLabelKey(cat))}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Date */}
+            <View style={styles.labelRow}>
+              <Ionicons name="calendar-outline" size={18} color={colors.primaryDark} />
+              <Text style={styles.fieldLabel}>{t('form_selectDate')}</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.dateBox}
+              activeOpacity={0.75}
+              onPress={() => setCalendarVisible(true)}
+            >
+              <Ionicons name="calendar" size={20} color={colors.primaryDark} />
+              <Text
+                style={[styles.dateText, !selectedDate && styles.datePlaceholder]}
+                numberOfLines={1}
+              >
+                {selectedDate ? formatDate(selectedDate) : t('form_selectDatePlaceholder')}
+              </Text>
+            </TouchableOpacity>
+
+            {willBePending && (
+              <View style={styles.pendingNote}>
+                <Ionicons name="time-outline" size={15} color={colors.primary} />
+                <Text style={styles.pendingNoteText}>{t('form_futurePendingNote')}</Text>
+              </View>
+            )}
+
+            {/* Description */}
+            <View style={styles.labelRow}>
+              <Ionicons name="pencil-outline" size={18} color={colors.primaryDark} />
+              <Text style={styles.fieldLabel}>{t('form_descriptionOptional')}</Text>
+            </View>
+            <TextInput
+              value={description}
+              onChangeText={setDescription}
+              placeholder={t('form_descriptionPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.notesInput}
+              multiline
+              textAlignVertical="top"
+            />
+
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+            <TouchableOpacity
+              style={[styles.saveBtn, shadow.card]}
+              activeOpacity={0.85}
+              onPress={handleSave}
+            >
+              <Text style={styles.saveBtnText}>
+                {isExpense ? t('addExpense_save') : t('addIncome_save')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <CalendarModal
+        visible={calendarVisible}
+        title={t('datePicker_title')}
+        selectedDate={selectedDate}
+        onSelectDate={setSelectedDate}
+        onClose={() => setCalendarVisible(false)}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  flex: {
+    flex: 1,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  backBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  topSpacer: {
+    width: 42,
+  },
+  scrollContent: {
+    paddingHorizontal: 18,
+  },
+  heroWrap: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  heroTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginTop: 10,
+  },
+  heroSubtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  formCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 26,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+    marginTop: 10,
+  },
+  fieldLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  amountBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
+    marginBottom: 6,
+  },
+  currencySymbol: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    marginRight: 6,
+  },
+  amountInput: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 8,
+  },
+  catChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: '#ECEBF0',
+  },
+  catChipActive: {
+    backgroundColor: colors.primary,
+  },
+  catChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  catChipTextActive: {
+    color: colors.white,
+    fontWeight: '700',
+  },
+  dateBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.background,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
+    marginBottom: 6,
+  },
+  dateText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  datePlaceholder: {
+    color: colors.textSecondary,
+    fontWeight: '500',
+  },
+  pendingNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.lavenderSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    marginBottom: 4,
+  },
+  pendingNoteText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primaryDark,
+  },
+  notesInput: {
+    backgroundColor: colors.background,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 82,
+    fontSize: 14,
+    color: colors.textPrimary,
+    marginBottom: 12,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.expense,
+    marginBottom: 10,
+  },
+  saveBtn: {
+    alignSelf: 'center',
+    backgroundColor: colors.primary,
+    paddingHorizontal: 32,
+    height: 50,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  saveBtnText: {
+    color: colors.white,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+});

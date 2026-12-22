@@ -5,15 +5,24 @@ export type TransactionType = 'income' | 'expense';
 export type ProPlan = 'weekly' | 'monthly' | 'yearly';
 
 export type TransactionCategory =
-  | 'salary'
-  | 'freelance'
-  | 'food'
-  | 'shopping'
-  | 'clothing'
+  | 'rent'
+  | 'debt_loan'
   | 'bills'
+  | 'groceries'
+  | 'clothing'
   | 'transport'
-  | 'health'
+  | 'food'
   | 'entertainment'
+  | 'health'
+  | 'salary'
+  | 'bonus'
+  | 'rent_income'
+  | 'side_income'
+  | 'investment'
+  | 'freelance'
+  | 'extra_job'
+  | 'scholarship'
+  | 'shopping'
   | 'education'
   | 'other';
 
@@ -34,11 +43,13 @@ export type DebtStatus = 'active' | 'paid' | 'overdue';
 export interface Debt {
   id: string;
   name: string;
+  bankName?: string;
   category: DebtCategory;
   totalAmount: number;
   totalInstallments: number;
   paidInstallments: number;
   dueDay: number; // 1-31
+  pending?: boolean;
   createdAt: string;
 }
 
@@ -62,5 +73,12 @@ export interface FinanceState {
 }
 
 export type MainTab = 'home' | 'stats' | 'debts' | 'settings';
-export type StatsPeriod = 'month' | '3months' | 'all';
+export type StatsPeriod = 'all' | 'month' | '3months' | '1year';
 export type DebtSort = 'due_soon' | 'due_late' | 'amount_high' | 'amount_low';
+
+export type AppOverlay =
+  | { type: 'add_chooser' }
+  | { type: 'add_expense' }
+  | { type: 'add_income' }
+  | { type: 'all_transactions' }
+  | { type: 'tx_detail'; transactionId: string; returnTo: 'home' | 'all_transactions' };

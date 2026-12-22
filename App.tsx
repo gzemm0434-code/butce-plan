@@ -12,14 +12,18 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FinanceProvider, useFinance } from './src/context/FinanceContext';
 import { I18nProvider, useI18n } from './src/i18n';
+import { AddChooserScreen } from './src/screens/AddChooserScreen';
+import { AddTransactionScreen } from './src/screens/AddTransactionScreen';
+import { AllTransactionsScreen } from './src/screens/AllTransactionsScreen';
 import { DebtsScreen } from './src/screens/DebtsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { PaywallScreen } from './src/screens/PaywallScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
+import { TransactionDetailScreen } from './src/screens/TransactionDetailScreen';
 import { colors } from './src/theme/colors';
-import type { MainTab } from './src/types/finance';
+import type { AppOverlay, MainTab } from './src/types/finance';
 
 const AppShell: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -28,12 +32,30 @@ const AppShell: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showPaywall, setShowPaywall] = useState(false);
+  const [overlay, setOverlay] = useState<AppOverlay | null>(null);
+
+  const handleOverlayBack = () => {
+    if (!overlay) return false;
+    if (overlay.type === 'add_expense' || overlay.type === 'add_income') {
+      setOverlay({ type: 'add_chooser' });
+      return true;
+    }
+    if (overlay.type === 'tx_detail') {
+      setOverlay(overlay.returnTo === 'all_transactions' ? { type: 'all_transactions' } : null);
+      return true;
+    }
+    setOverlay(null);
+    return true;
+  };
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (showPaywall) {
         setShowPaywall(false);
         return true;
+      }
+      if (overlay) {
+        return handleOverlayBack();
       }
       if (profile.onboardingCompleted && activeTab !== 'home') {
         setActiveTab('home');
@@ -42,7 +64,7 @@ const AppShell: React.FC = () => {
       return false;
     });
     return () => sub.remove();
-  }, [showPaywall, profile.onboardingCompleted, activeTab]);
+  }, [showPaywall, overlay, profile.onboardingCompleted, activeTab]);
 
   if (!hydrated) {
     return (
@@ -71,6 +93,61 @@ const AppShell: React.FC = () => {
     );
   }
 
+  if (overlay) {
+    if (overlay.type === 'add_chooser') {
+      return (
+        <>
+          <StatusBar style="dark" />
+          <AddChooserScreen
+            onBack={() => setOverlay(null)}
+            onSelectExpense={() => setOverlay({ type: 'add_expense' })}
+            onSelectIncome={() => setOverlay({ type: 'add_income' })}
+          />
+        </>
+      );
+    }
+    if (overlay.type === 'add_expense' || overlay.type === 'add_income') {
+      return (
+        <>
+          <StatusBar style="dark" />
+          <AddTransactionScreen
+            mode={overlay.type === 'add_expense' ? 'expense' : 'income'}
+            onBack={() => setOverlay({ type: 'add_chooser' })}
+            onSaved={() => setOverlay(null)}
+          />
+        </>
+      );
+    }
+    if (overlay.type === 'all_transactions') {
+      return (
+        <>
+          <StatusBar style="dark" />
+          <AllTransactionsScreen
+            onBack={() => setOverlay(null)}
+            onSelectTransaction={(transactionId) =>
+              setOverlay({
+                type: 'tx_detail',
+                transactionId,
+                returnTo: 'all_transactions',
+              })
+            }
+          />
+        </>
+      );
+    }
+    if (overlay.type === 'tx_detail') {
+      return (
+        <>
+          <StatusBar style="dark" />
+          <TransactionDetailScreen
+            transactionId={overlay.transactionId}
+            onBack={handleOverlayBack}
+          />
+        </>
+      );
+    }
+  }
+
   const tabs: { id: MainTab; icon: string; activeIcon: string; label: string }[] = [
     { id: 'home', icon: 'home-outline', activeIcon: 'home', label: t('tab_home') },
     { id: 'stats', icon: 'stats-chart-outline', activeIcon: 'stats-chart', label: t('tab_stats') },
@@ -82,10 +159,26 @@ const AppShell: React.FC = () => {
     <View style={styles.root}>
       <StatusBar style="dark" />
       <View style={styles.screenArea}>
-        {activeTab === 'home' && <HomeScreen onOpenStats={() => setActiveTab('stats')} />}
-        {activeTab === 'stats' && <StatsScreen onOpenDebts={() => setActiveTab('debts')} />}
+        {activeTab === 'home' && (
+          <HomeScreen
+            onOpenStats={() => setActiveTab('stats')}
+            onOpenAddChooser={() => setOverlay({ type: 'add_chooser' })}
+            onOpenAllTransactions={() => setOverlay({ type: 'all_transactions' })}
+            onOpenTransactionDetail={(transactionId) =>
+              setOverlay({ type: 'tx_detail', transactionId, returnTo: 'home' })
+            }
+          />
+        )}
+        {activeTab === 'stats' && (
+          <StatsScreen
+            onBack={() => setActiveTab('home')}
+            onOpenDebts={() => setActiveTab('debts')}
+          />
+        )}
         {activeTab === 'debts' && <DebtsScreen />}
-        {activeTab === 'settings' && <SettingsScreen onOpenPaywall={() => setShowPaywall(true)} />}
+        {activeTab === 'settings' && (
+          <SettingsScreen onOpenPaywall={() => setShowPaywall(true)} />
+        )}
       </View>
 
       <View

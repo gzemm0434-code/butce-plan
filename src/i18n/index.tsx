@@ -291,6 +291,25 @@ export function formatDate(isoOrDate: string | Date, lang: LanguageCode): string
   }
 }
 
+export function formatShortDate(isoOrDate: string | Date, lang: LanguageCode): string {
+  const date = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(date.getTime())) {
+    return String(isoOrDate);
+  }
+  const day = date.getDate();
+  const year = date.getFullYear();
+  const shortMonth = translate(lang, `monthShort_${date.getMonth()}` as TranslationKey);
+  if (lang === 'ja') return `${year}/${date.getMonth() + 1}/${day}`;
+  if (lang === 'ko') return `${year}.${date.getMonth() + 1}.${day}`;
+  if (lang === 'en') return `${shortMonth} ${day}, ${year}`;
+  return `${day} ${shortMonth} ${year}`;
+}
+
+export function formatShortMonth(monthIndex: number, lang: LanguageCode): string {
+  const safeMonth = ((monthIndex % 12) + 12) % 12;
+  return translate(lang, `monthShort_${safeMonth}` as TranslationKey);
+}
+
 export function formatMonthYear(year: number, monthIndex: number, lang: LanguageCode): string {
   const safeMonth = ((monthIndex % 12) + 12) % 12;
   const monthName = translate(lang, `month_${safeMonth}` as TranslationKey);
@@ -326,6 +345,8 @@ interface I18nContextValue {
   t: (key: TranslationKey, params?: TranslationParams) => string;
   formatCurrency: (amount: number, currency: CurrencyCode, hidden?: boolean, forceDecimals?: number) => string;
   formatDate: (isoOrDate: string | Date) => string;
+  formatShortDate: (isoOrDate: string | Date) => string;
+  formatShortMonth: (monthIndex: number) => string;
   formatMonthYear: (year: number, monthIndex: number) => string;
   formatPercent: (percent: number, decimals?: number) => string;
 }
@@ -371,6 +392,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       formatCurrency: (amount, currency, hidden = false, forceDecimals) =>
         formatCurrency(amount, currency, language, hidden, forceDecimals),
       formatDate: (isoOrDate) => formatDate(isoOrDate, language),
+      formatShortDate: (isoOrDate) => formatShortDate(isoOrDate, language),
+      formatShortMonth: (monthIndex) => formatShortMonth(monthIndex, language),
       formatMonthYear: (year, monthIndex) => formatMonthYear(year, monthIndex, language),
       formatPercent: (percent, decimals = 0) => formatPercent(percent, language, decimals),
     };

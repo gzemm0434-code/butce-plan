@@ -3,39 +3,65 @@ import { translate } from '../i18n';
 import type { Debt, DebtStatus, Transaction, TransactionCategory } from '../types/finance';
 
 export const EXPENSE_CATEGORIES: TransactionCategory[] = [
-  'food',
-  'shopping',
-  'clothing',
+  'rent',
+  'debt_loan',
   'bills',
+  'groceries',
+  'clothing',
   'transport',
-  'health',
+  'food',
   'entertainment',
-  'education',
+  'health',
   'other',
 ];
 
-export const INCOME_CATEGORIES: TransactionCategory[] = ['salary', 'freelance', 'other'];
+export const INCOME_CATEGORIES: TransactionCategory[] = [
+  'salary',
+  'bonus',
+  'rent_income',
+  'side_income',
+  'investment',
+  'freelance',
+  'extra_job',
+  'scholarship',
+  'other',
+];
 
 export function getCategoryIcon(category: TransactionCategory): string {
   switch (category) {
-    case 'salary':
-      return 'wallet-outline';
-    case 'freelance':
-      return 'trending-up-outline';
-    case 'food':
-      return 'restaurant-outline';
+    case 'rent':
+    case 'rent_income':
+      return 'home';
+    case 'debt_loan':
+      return 'business-outline';
+    case 'bills':
+      return 'receipt-outline';
+    case 'groceries':
     case 'shopping':
       return 'cart-outline';
     case 'clothing':
       return 'shirt-outline';
-    case 'bills':
-      return 'receipt-outline';
     case 'transport':
       return 'car-outline';
-    case 'health':
-      return 'medkit-outline';
+    case 'food':
+      return 'restaurant-outline';
     case 'entertainment':
       return 'game-controller-outline';
+    case 'health':
+      return 'medkit-outline';
+    case 'salary':
+      return 'cash-outline';
+    case 'bonus':
+      return 'gift-outline';
+    case 'side_income':
+      return 'add-circle-outline';
+    case 'investment':
+      return 'trending-up-outline';
+    case 'freelance':
+      return 'laptop-outline';
+    case 'extra_job':
+      return 'briefcase-outline';
+    case 'scholarship':
     case 'education':
       return 'school-outline';
     default:
@@ -53,6 +79,20 @@ export function generateId(prefix = 'id'): string {
 
 export function daysInMonth(year: number, monthIndex: number): number {
   return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+export function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+export function isFutureDate(date: Date, reference = new Date()): boolean {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const r = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate());
+  return d.getTime() > r.getTime();
 }
 
 export function computeNextSalaryDate(salaryDay: number, referenceDate = new Date()): Date {
@@ -73,13 +113,102 @@ export function computeNextSalaryDate(salaryDay: number, referenceDate = new Dat
   return new Date(nextYear, normalizedMonth, nextMonthDay, 9, 0, 0, 0);
 }
 
+export function computeBudgetSummary(transactions: Transaction[], monthlySalary: number) {
+  const completed = transactions.filter((tx) => !tx.pending);
+  const totalIncome = completed
+    .filter((tx) => tx.type === 'income')
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  const totalExpense = completed
+    .filter((tx) => tx.type === 'expense')
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  const remaining = totalIncome - totalExpense;
+  const denom = totalIncome > 0 ? totalIncome : Math.max(monthlySalary, totalExpense, 0);
+  const expenseRatio = denom > 0 ? Math.min(100, Math.max(0, (totalExpense / denom) * 100)) : 0;
+  const incomeRemainingRatio =
+    totalIncome > 0 ? Math.min(100, Math.max(0, (remaining / totalIncome) * 100)) : 0;
+  return {
+    totalIncome,
+    totalExpense,
+    remaining,
+    expenseRatio,
+    incomeRemainingRatio,
+  };
+}
+
+export interface MonthlyPoint {
+  year: number;
+  monthIndex: number;
+  income: number;
+  expense: number;
+}
+
+export function buildLast6MonthsSeries(
+  transactions: Transaction[],
+  referenceDate = new Date()
+): MonthlyPoint[] {
+  const points: MonthlyPoint[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const dt = new Date(referenceDate.getFullYear(), referenceDate.getMonth() - i, 1);
+    points.push({
+      year: dt.getFullYear(),
+      monthIndex: dt.getMonth(),
+      income: 0,
+      expense: 0,
+    });
+  }
+  for (const tx of transactions) {
+    if (tx.pending) continue;
+    const d = new Date(tx.date);
+    if (Number.isNaN(d.getTime())) continue;
+    const match = points.find(
+      (p) => p.year === d.getFullYear() && p.monthIndex === d.getMonth()
+    );
+    if (!match) continue;
+    if (tx.type === 'income') match.income += tx.amount;
+    else match.expense += tx.amount;
+  }
+  return points;
+}
+
+export interface InstallmentPlanItem {
+  number: number;
+  dueDate: Date;
+  amount: number;
+  paid: boolean;
+}
+
+export function buildInstallmentSchedule(debt: Debt): InstallmentPlanItem[] {
+  const total = Math.max(1, debt.totalInstallments);
+  const amount = getMonthlyInstallment(debt);
+  const created = new Date(debt.createdAt);
+  const baseDate = Number.isNaN(created.getTime()) ? new Date() : created;
+
+  const items: InstallmentPlanItem[] = [];
+  for (let i = 0; i < total; i++) {
+    const monthOffset = baseDate.getMonth() + i;
+    const year = baseDate.getFullYear() + Math.floor(monthOffset / 12);
+    const month = ((monthOffset % 12) + 12) % 12;
+    const day = Math.min(Math.max(1, debt.dueDay), daysInMonth(year, month));
+    items.push({
+      number: i + 1,
+      dueDate: new Date(year, month, day, 9, 0, 0, 0),
+      amount,
+      paid: i < debt.paidInstallments,
+    });
+  }
+  return items;
+}
+
 export function getMonthlyInstallment(debt: Debt): number {
   if (debt.totalInstallments <= 0) return debt.totalAmount;
   return debt.totalAmount / debt.totalInstallments;
 }
 
 export function getPaidDebtAmount(debt: Debt): number {
-  const paidRatio = Math.min(1, Math.max(0, debt.paidInstallments / Math.max(1, debt.totalInstallments)));
+  const paidRatio = Math.min(
+    1,
+    Math.max(0, debt.paidInstallments / Math.max(1, debt.totalInstallments))
+  );
   return debt.totalAmount * paidRatio;
 }
 
@@ -92,7 +221,7 @@ export function getDebtStatus(debt: Debt, referenceDate = new Date()): DebtStatu
     return 'paid';
   }
   const todayDay = referenceDate.getDate();
-  if (debt.dueDay < todayDay && debt.paidInstallments === 0) {
+  if (debt.dueDay < todayDay && debt.paidInstallments === 0 && !debt.pending) {
     return 'overdue';
   }
   return 'active';
@@ -151,26 +280,26 @@ export function createSampleData(
       title: translate(lang, 'sample_salary'),
       category: 'salary',
       type: 'income',
-      amount: roundAmt(50000),
-      date: dayAgo(10),
+      amount: roundAmt(54800),
+      date: dayAgo(2),
+      pending: false,
+    },
+    {
+      id: generateId('tx'),
+      title: translate(lang, 'cat_rent'),
+      category: 'rent',
+      type: 'expense',
+      amount: roundAmt(25000),
+      date: dayAgo(1),
       pending: false,
     },
     {
       id: generateId('tx'),
       title: translate(lang, 'sample_groceries'),
-      category: 'food',
+      category: 'groceries',
       type: 'expense',
       amount: roundAmt(3200),
-      date: dayAgo(5),
-      pending: false,
-    },
-    {
-      id: generateId('tx'),
-      title: translate(lang, 'sample_clothing'),
-      category: 'clothing',
-      type: 'expense',
-      amount: roundAmt(1500),
-      date: dayAgo(3),
+      date: dayAgo(4),
       pending: false,
     },
     {
@@ -179,16 +308,7 @@ export function createSampleData(
       category: 'bills',
       type: 'expense',
       amount: roundAmt(1850),
-      date: dayAgo(2),
-      pending: false,
-    },
-    {
-      id: generateId('tx'),
-      title: translate(lang, 'sample_coffee'),
-      category: 'food',
-      type: 'expense',
-      amount: roundAmt(650),
-      date: dayAgo(1),
+      date: dayAgo(6),
       pending: false,
     },
     {
@@ -206,22 +326,26 @@ export function createSampleData(
     {
       id: generateId('debt'),
       name: translate(lang, 'sample_debtCard'),
+      bankName: translate(lang, 'sample_bank'),
       category: 'credit_card',
       totalAmount: roundAmt(16000),
-      totalInstallments: 4,
-      paidInstallments: 1,
+      totalInstallments: 6,
+      paidInstallments: 2,
       dueDay: Math.min(28, Math.max(1, (now.getDate() + 5) % 28 || 28)),
-      createdAt: dayAgo(20),
+      pending: false,
+      createdAt: dayAgo(60),
     },
     {
       id: generateId('debt'),
       name: translate(lang, 'sample_debtLoan'),
+      bankName: translate(lang, 'sample_bank'),
       category: 'loan',
       totalAmount: roundAmt(60000),
       totalInstallments: 12,
       paidInstallments: 3,
       dueDay: Math.min(28, Math.max(1, (now.getDate() + 12) % 28 || 28)),
-      createdAt: dayAgo(45),
+      pending: false,
+      createdAt: dayAgo(90),
     },
     {
       id: generateId('debt'),
@@ -231,7 +355,8 @@ export function createSampleData(
       totalInstallments: 2,
       paidInstallments: 0,
       dueDay: Math.min(28, Math.max(1, (now.getDate() + 18) % 28 || 28)),
-      createdAt: dayAgo(7),
+      pending: true,
+      createdAt: dayAgo(2),
     },
   ];
 

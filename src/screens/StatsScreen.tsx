@@ -9,23 +9,26 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DonutChart } from '../components/DonutChart';
+import { MonthlyLineChart } from '../components/MonthlyLineChart';
 import { useFinance } from '../context/FinanceContext';
 import { useI18n } from '../i18n';
 import { categoryColors, colors, shadow } from '../theme/colors';
 import type { StatsPeriod, TransactionCategory } from '../types/finance';
 import {
+  buildLast6MonthsSeries,
   getCategoryIcon,
   getCategoryLabelKey,
   getRemainingDebtAmount,
 } from '../utils/finance';
 
 interface Props {
+  onBack: () => void;
   onOpenDebts: () => void;
 }
 
-export const StatsScreen: React.FC<Props> = ({ onOpenDebts }) => {
+export const StatsScreen: React.FC<Props> = ({ onBack, onOpenDebts }) => {
   const insets = useSafeAreaInsets();
-  const { t, formatCurrency, formatPercent } = useI18n();
+  const { t, formatCurrency, formatPercent, formatShortMonth } = useI18n();
   const { profile, transactions, debts } = useFinance();
   const [period, setPeriod] = useState<StatsPeriod>('month');
 
@@ -39,7 +42,7 @@ export const StatsScreen: React.FC<Props> = ({ onOpenDebts }) => {
         return dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear();
       }
       const cutoff = new Date(now);
-      cutoff.setDate(now.getDate() - 90);
+      cutoff.setDate(now.getDate() - (period === '1year' ? 365 : 90));
       return dt >= cutoff;
     });
   }, [transactions, period]);
@@ -52,7 +55,11 @@ export const StatsScreen: React.FC<Props> = ({ onOpenDebts }) => {
       .filter((tx) => tx.type === 'expense')
       .reduce((sum, tx) => sum + tx.amount, 0);
     const savings = income - expense;
-    const rate = income > 0 ? Math.max(0, (savings / income) * 100) : 0;
+    const totalFlow = income + expense;
+    const expenseShareOfIncome =
+      income > 0 ? Math.min(100, Math.max(0, (expense / income) * 100)) : expense > 0 ? 100 : 0;
+    const incomeBalancePct =
+      income > 0 ? Math.max(0, Math.min(100, ((income - expense) / income) * 100)) : totalFlow > 0 ? 0 : 0;
 
     const categoryTotals: Record<string, number> = {};
     for (const tx of filteredTx) {
@@ -68,15 +75,23 @@ export const StatsScreen: React.FC<Props> = ({ onOpenDebts }) => {
       }))
       .sort((a, b) => b.amount - a.amount);
 
-    return { income, expense, savings, rate, breakdown };
+    return { income, expense, savings, expenseShareOfIncome, incomeBalancePct, breakdown };
   }, [filteredTx]);
 
-  const totalDebtRemaining = useMemo(
-    () => debts.reduce((sum, d) => sum + getRemainingDebtAmount(d), 0),
-    [debts]
+  const monthlySeries = useMemo(
+    () =>
+      buildLast6MonthsSeries(transactions).map((p) => ({
+        label: formatShortMonth(p.monthIndex),
+        income: p.income,
+        expense: p.expense,
+      })),
+    [transactions, formatShortMonth]
   );
 
-  const compareMax = Math.max(metrics.income, metrics.expense, 1);
+  const totalDebtRemaining = useMemo(
+    () => debts.filter((d) => !d.pending).reduce((sum, d) => sum + getRemainingDebtAmount(d), 0),
+    [debts]
+  );
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -84,106 +99,143 @@ export const StatsScreen: React.FC<Props> = ({ onOpenDebts }) => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>{t('stats_title')}</Text>
-        <Text style={styles.subtitle}>{t('stats_subtitle')}</Text>
-
-        {/* Period Filter */}
-        <View style={styles.periodRow}>
-          {(
-            [
-              { id: 'month', label: t('stats_periodMonth') },
-              { id: '3months', label: t('stats_period3Months') },
-              { id: 'all', label: t('stats_periodAll') },
-            ] as const
-          ).map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.periodPill, period === item.id && styles.periodPillActive]}
-              onPress={() => setPeriod(item.id)}
-              activeOpacity={0.75}
-            >
-              <Text
-                style={[
-                  styles.periodPillText,
-                  period === item.id && styles.periodPillTextActive,
-                ]}
-              >
-                {item.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <View style={styles.headerIconBox}>
+            <Ionicons name="stats-chart" size={24} color={colors.primaryDark} />
+          </View>
+          <View style={styles.headerTextWrap}>
+            <Text style={styles.title}>{t('stats_title')}</Text>
+            <Text style={styles.subtitle}>{t('stats_subtitleNew')} 💜</Text>
+          </View>
         </View>
 
-        {/* KPI Cards */}
+        {/* Back Arrow + 4 Period Pills */}
+        <View style={styles.periodBar}>
+          <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7}>
+            <Ionicons name="arrow-back" size={22} color={colors.primaryDark} />
+          </TouchableOpacity>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.periodScroll}
+          >
+            {(
+              [
+                { id: 'all', label: t('common_all') },
+                { id: 'month', label: t('stats_periodMonth') },
+                { id: '3months', label: t('stats_period3Months') },
+                { id: '1year', label: t('stats_period1Year') },
+              ] as const
+            ).map((item) => {
+              const active = period === item.id;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.periodPill, active && styles.periodPillActive]}
+                  onPress={() => setPeriod(item.id)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.periodPillText, active && styles.periodPillTextActive]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* Large Centered KPI Cards */}
         <View style={styles.kpiRow}>
           <View style={[styles.kpiCard, shadow.card]}>
-            <View style={[styles.kpiDot, { backgroundColor: colors.incomeSoft }]}>
-              <Ionicons name="arrow-down" size={16} color={colors.income} />
+            <View style={[styles.kpiCircle, { backgroundColor: colors.primary }]}>
+              <Ionicons name="wallet" size={24} color={colors.white} />
             </View>
             <Text style={styles.kpiLabel} numberOfLines={1}>
               {t('stats_totalIncome')}
             </Text>
-            <Text style={[styles.kpiValue, { color: colors.income }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={styles.kpiValue} numberOfLines={1} adjustsFontSizeToFit>
               {formatCurrency(metrics.income, profile.currency, profile.privacyMode)}
             </Text>
+            <View style={styles.kpiBadgeGreen}>
+              <Ionicons name="trending-up" size={14} color={colors.income} />
+              <Text style={styles.kpiBadgeGreenText}>
+                {formatPercent(metrics.incomeBalancePct)}
+              </Text>
+            </View>
           </View>
 
           <View style={[styles.kpiCard, shadow.card]}>
-            <View style={[styles.kpiDot, { backgroundColor: colors.expenseSoft }]}>
-              <Ionicons name="arrow-up" size={16} color={colors.expense} />
+            <View style={[styles.kpiCircle, { backgroundColor: '#9B85D6' }]}>
+              <Ionicons name="cart" size={24} color={colors.white} />
             </View>
             <Text style={styles.kpiLabel} numberOfLines={1}>
               {t('stats_totalExpense')}
             </Text>
-            <Text style={[styles.kpiValue, { color: colors.expense }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={styles.kpiValue} numberOfLines={1} adjustsFontSizeToFit>
               {formatCurrency(metrics.expense, profile.currency, profile.privacyMode)}
             </Text>
+            <View style={styles.kpiBadgeRed}>
+              <Ionicons name="trending-down" size={14} color={colors.expense} />
+              <Text style={styles.kpiBadgeRedText}>
+                {formatPercent(metrics.expenseShareOfIncome)}
+              </Text>
+            </View>
           </View>
         </View>
 
-        <View style={[styles.savingsCard, shadow.card]}>
-          <View style={styles.savingsLeft}>
-            <Text style={styles.kpiLabel}>{t('stats_netSavings')}</Text>
-            <Text
-              style={[
-                styles.savingsValue,
-                { color: metrics.savings >= 0 ? colors.primaryDark : colors.expense },
-              ]}
-            >
-              {formatCurrency(metrics.savings, profile.currency, profile.privacyMode)}
-            </Text>
-          </View>
-          <View style={styles.rateBadge}>
-            <Text style={styles.rateBadgeText}>
-              {t('stats_savingsRate', { percent: formatPercent(metrics.rate) })}
-            </Text>
-          </View>
-        </View>
-
-        {/* Donut Chart */}
+        {/* Monthly Summary Line Chart */}
         <View style={[styles.card, shadow.card]}>
-          <Text style={styles.cardTitle}>{t('stats_categoryDistribution')}</Text>
+          <View style={styles.cardHeaderRow}>
+            <View style={styles.cardHeaderLeft}>
+              <Ionicons name="trending-up-outline" size={20} color={colors.primaryDark} />
+              <Text style={styles.cardTitle}>{t('stats_monthlySummary')}</Text>
+            </View>
+            <View style={styles.legendInline}>
+              <View style={styles.legendDotRow}>
+                <View style={[styles.tinyDot, { backgroundColor: colors.primaryDark }]} />
+                <Text style={styles.tinyLegendText}>{t('txModal_typeIncome')}</Text>
+              </View>
+              <View style={styles.legendDotRow}>
+                <View style={[styles.tinyDot, { backgroundColor: '#9B86DC' }]} />
+                <Text style={styles.tinyLegendText}>{t('txModal_typeExpense')}</Text>
+              </View>
+            </View>
+          </View>
+          <MonthlyLineChart data={monthlySeries} height={190} />
+        </View>
+
+        {/* Side-by-Side Expense Category Donut Card */}
+        <View style={[styles.card, shadow.card]}>
+          <View style={styles.cardHeaderLeft}>
+            <Ionicons name="pie-chart" size={20} color={colors.primaryDark} />
+            <Text style={styles.cardTitle}>{t('stats_expenseCategoryDist')}</Text>
+          </View>
+
           {metrics.breakdown.length === 0 ? (
             <Text style={styles.emptyText}>{t('stats_noExpenses')}</Text>
           ) : (
-            <View style={styles.chartWrap}>
+            <View style={styles.donutSideRow}>
               <DonutChart
+                size={134}
+                strokeWidth={14}
                 segments={metrics.breakdown.map((b) => ({
                   key: b.category,
                   value: b.amount,
                   color: b.color,
                 }))}
-                centerTitle={t('stats_totalExpense')}
-                centerValue={formatCurrency(metrics.expense, profile.currency, profile.privacyMode, 0)}
+                centerTitle={t('stats_ofExpenses')}
+                centerValue={formatPercent(metrics.expenseShareOfIncome)}
               />
-              <View style={styles.legendWrap}>
+              <View style={styles.donutLegendCol}>
                 {metrics.breakdown.slice(0, 6).map((item) => (
-                  <View key={item.category} style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: item.color }]} />
-                    <Text style={styles.legendLabel} numberOfLines={1}>
+                  <View key={item.category} style={styles.donutLegendRow}>
+                    <View style={[styles.tinyDot, { backgroundColor: item.color }]} />
+                    <Text style={styles.donutLegendName} numberOfLines={1}>
                       {t(getCategoryLabelKey(item.category))}
                     </Text>
-                    <Text style={styles.legendPercent}>{formatPercent(item.percent)}</Text>
+                    <Text style={styles.donutLegendPct}>{formatPercent(item.percent)}</Text>
                   </View>
                 ))}
               </View>
@@ -191,55 +243,10 @@ export const StatsScreen: React.FC<Props> = ({ onOpenDebts }) => {
           )}
         </View>
 
-        {/* Income vs Expense Comparison */}
-        <View style={[styles.card, shadow.card]}>
-          <Text style={styles.cardTitle}>{t('stats_incomeVsExpense')}</Text>
-
-          <View style={styles.barGroup}>
-            <View style={styles.barHeader}>
-              <Text style={styles.barLabel}>{t('txModal_typeIncome')}</Text>
-              <Text style={[styles.barAmount, { color: colors.income }]}>
-                {formatCurrency(metrics.income, profile.currency, profile.privacyMode)}
-              </Text>
-            </View>
-            <View style={styles.barTrack}>
-              <View
-                style={[
-                  styles.barFill,
-                  {
-                    backgroundColor: colors.income,
-                    width: `${(metrics.income / compareMax) * 100}%`,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-
-          <View style={styles.barGroup}>
-            <View style={styles.barHeader}>
-              <Text style={styles.barLabel}>{t('txModal_typeExpense')}</Text>
-              <Text style={[styles.barAmount, { color: colors.expense }]}>
-                {formatCurrency(metrics.expense, profile.currency, profile.privacyMode)}
-              </Text>
-            </View>
-            <View style={styles.barTrack}>
-              <View
-                style={[
-                  styles.barFill,
-                  {
-                    backgroundColor: colors.expense,
-                    width: `${(metrics.expense / compareMax) * 100}%`,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Category Breakdown */}
+        {/* Detailed Category Breakdown */}
         {metrics.breakdown.length > 0 && (
           <View style={[styles.card, shadow.card]}>
-            <Text style={styles.cardTitle}>{t('stats_categoryBreakdown')}</Text>
+            <Text style={styles.cardTitleSolo}>{t('stats_categoryBreakdown')}</Text>
             <View style={styles.breakdownList}>
               {metrics.breakdown.map((item) => (
                 <View key={item.category} style={styles.breakdownRow}>
@@ -275,7 +282,7 @@ export const StatsScreen: React.FC<Props> = ({ onOpenDebts }) => {
           </View>
         )}
 
-        {/* Quick link to debts */}
+        {/* Quick Link to Debts */}
         <TouchableOpacity
           style={[styles.debtLinkCard, shadow.card]}
           activeOpacity={0.8}
@@ -306,30 +313,58 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingTop: 14,
-    paddingBottom: 100,
+    paddingBottom: 96,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+    gap: 12,
+  },
+  headerIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: colors.lavenderSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTextWrap: {
+    flex: 1,
   },
   title: {
-    fontSize: 25,
+    fontSize: 23,
     fontWeight: '800',
     color: colors.primaryDark,
   },
   subtitle: {
-    marginTop: 3,
     fontSize: 13,
     color: colors.textSecondary,
-    marginBottom: 16,
+    marginTop: 1,
   },
-  periodRow: {
+  periodBar: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
     marginBottom: 16,
+    gap: 8,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  periodScroll: {
+    gap: 8,
+    paddingRight: 4,
   },
   periodPill: {
-    flex: 1,
-    height: 38,
-    borderRadius: 19,
+    paddingHorizontal: 16,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -342,88 +377,126 @@ const styles = StyleSheet.create({
   },
   periodPillText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.textSecondary,
   },
   periodPillTextActive: {
     color: colors.white,
+    fontWeight: '700',
   },
   kpiRow: {
     flexDirection: 'row',
     gap: 12,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   kpiCard: {
     flex: 1,
     backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 22,
+    paddingVertical: 18,
+    paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: 'center',
   },
-  kpiDot: {
-    width: 32,
-    height: 32,
-    borderRadius: 12,
+  kpiCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   kpiLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
     color: colors.textSecondary,
+    fontWeight: '500',
   },
   kpiValue: {
-    marginTop: 4,
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '800',
+    color: colors.textPrimary,
+    marginTop: 4,
+    marginBottom: 10,
   },
-  savingsCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+  kpiBadgeGreen: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  savingsLeft: {
-    flex: 1,
-  },
-  savingsValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  rateBadge: {
-    backgroundColor: colors.lavenderSoft,
+    gap: 4,
+    backgroundColor: colors.incomeSoft,
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 14,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
-  rateBadgeText: {
-    fontSize: 12,
+  kpiBadgeGreenText: {
+    fontSize: 13,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: colors.textPrimary,
+  },
+  kpiBadgeRed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.expenseSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  kpiBadgeRedText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
   },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 22,
-    padding: 18,
+    padding: 16,
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: 16,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  cardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '800',
     color: colors.primaryDark,
-    marginBottom: 14,
+  },
+  cardTitleSolo: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    marginBottom: 12,
+  },
+  legendInline: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  legendDotRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  tinyDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  tinyLegendText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
   emptyText: {
     fontSize: 13,
@@ -431,65 +504,31 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 20,
   },
-  chartWrap: {
+  donutSideRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
+    marginTop: 14,
   },
-  legendWrap: {
-    width: '100%',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
+  donutLegendCol: {
+    flex: 1,
     gap: 8,
   },
-  legendItem: {
-    width: '48%',
+  donutLegendRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  legendLabel: {
+  donutLegendName: {
     flex: 1,
-    fontSize: 12,
-    color: colors.textPrimary,
+    fontSize: 14,
     fontWeight: '600',
+    color: colors.textPrimary,
   },
-  legendPercent: {
-    fontSize: 12,
-    color: colors.textSecondary,
+  donutLegendPct: {
+    fontSize: 14,
     fontWeight: '700',
-  },
-  barGroup: {
-    marginBottom: 14,
-  },
-  barHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  barLabel: {
-    fontSize: 13,
-    fontWeight: '600',
     color: colors.textPrimary,
-  },
-  barAmount: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  barTrack: {
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.lavenderSoft,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: 5,
   },
   breakdownList: {
     gap: 12,

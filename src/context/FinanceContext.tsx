@@ -13,7 +13,12 @@ import type {
   TransactionType,
   UserProfile,
 } from '../types/finance';
-import { computeNextSalaryDate, createSampleData, generateId, getMonthlyInstallment } from '../utils/finance';
+import {
+  computeNextSalaryDate,
+  createSampleData,
+  generateId,
+  getMonthlyInstallment,
+} from '../utils/finance';
 
 const STORAGE_STATE_KEY = '@butceplan_state_v1';
 
@@ -47,11 +52,13 @@ interface AddTransactionInput {
 
 interface AddDebtInput {
   name: string;
+  bankName?: string;
   category: DebtCategory;
   totalAmount: number;
   totalInstallments: number;
   paidInstallments: number;
   dueDay: number;
+  pending?: boolean;
 }
 
 interface FinanceContextValue {
@@ -77,6 +84,7 @@ interface FinanceContextValue {
   completePendingTransaction: (id: string) => void;
   deleteTransaction: (id: string) => void;
   addDebt: (input: AddDebtInput) => void;
+  activatePendingDebt: (id: string) => void;
   payDebtInstallment: (id: string, recordAsExpense: boolean, lang: LanguageCode) => void;
   deleteDebt: (id: string) => void;
   loadSampleData: (lang: LanguageCode) => void;
@@ -138,7 +146,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           };
 
           const seededTransactions: Transaction[] = [];
-          if (data.incomeType === 'fixed' && data.monthlySalary > 0 && prev.transactions.length === 0) {
+          if (
+            data.incomeType === 'fixed' &&
+            data.monthlySalary > 0 &&
+            prev.transactions.length === 0
+          ) {
             const salaryTitle = translate(lang, 'sample_salary');
             const nextPayday = computeNextSalaryDate(data.salaryDay);
             seededTransactions.push({
@@ -228,11 +240,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const debt: Debt = {
           id: generateId('debt'),
           ...input,
+          pending: Boolean(input.pending),
           createdAt: new Date().toISOString(),
         };
         setState((prev) => ({
           ...prev,
           debts: [debt, ...prev.debts],
+        }));
+      },
+
+      activatePendingDebt: (id) => {
+        setState((prev) => ({
+          ...prev,
+          debts: prev.debts.map((d) => (d.id === id ? { ...d, pending: false } : d)),
         }));
       },
 
@@ -250,11 +270,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 {
                   id: generateId('tx'),
                   title: target.name,
-                  category: 'bills' as TransactionCategory,
+                  category: 'debt_loan' as TransactionCategory,
                   type: 'expense' as TransactionType,
                   amount: getMonthlyInstallment(target),
                   date: new Date().toISOString(),
                   pending: false,
+                  note: target.bankName,
                 },
                 ...prev.transactions,
               ]

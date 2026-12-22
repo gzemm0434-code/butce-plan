@@ -7,6 +7,7 @@ interface Props {
   label: string;
   size?: number;
   strokeWidth?: number;
+  progressColor?: string;
 }
 
 export const CircularProgress: React.FC<Props> = ({
@@ -14,6 +15,7 @@ export const CircularProgress: React.FC<Props> = ({
   label,
   size = 80,
   strokeWidth = 7,
+  progressColor = '#FFFFFF',
 }) => {
   const clamped = Math.min(100, Math.max(0, percent));
   const radius = (size - strokeWidth) / 2;
@@ -35,7 +37,7 @@ export const CircularProgress: React.FC<Props> = ({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke="#FFFFFF"
+          stroke={progressColor}
           strokeWidth={strokeWidth}
           strokeDasharray={circumference}
           strokeDashoffset={strokeDashoffset}
