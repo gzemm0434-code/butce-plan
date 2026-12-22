@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "BütçePlan",
-    "slug": "butce-plan",
+    "slug": "morbutce",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
