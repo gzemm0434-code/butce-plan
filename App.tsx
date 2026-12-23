@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -23,17 +23,42 @@ import { PaywallScreen } from './src/screens/PaywallScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { TransactionDetailScreen } from './src/screens/TransactionDetailScreen';
+import { hasActiveProEntitlement, initPurchases } from './src/services/purchases';
 import { colors } from './src/theme/colors';
 import type { AppOverlay, MainTab } from './src/types/finance';
 
 const AppShell: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { hydrated, profile } = useFinance();
+  const { hydrated, profile, activatePro } = useFinance();
   const { t } = useI18n();
+  const entitlementCheckedRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showPaywall, setShowPaywall] = useState(false);
   const [overlay, setOverlay] = useState<AppOverlay | null>(null);
+
+  useEffect(() => {
+    void initPurchases();
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || entitlementCheckedRef.current) return;
+    entitlementCheckedRef.current = true;
+
+    let active = true;
+    (async () => {
+      const ok = await initPurchases();
+      if (!ok || !active) return;
+      const isProActive = await hasActiveProEntitlement();
+      if (active && isProActive && !profile.isPro) {
+        activatePro('yearly');
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [hydrated, profile.isPro, activatePro]);
 
   const handleOverlayBack = () => {
     if (!overlay) return false;

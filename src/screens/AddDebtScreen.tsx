@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -15,11 +15,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarModal } from '../components/CalendarModal';
 import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
 import { PickerModal, type PickerOption } from '../components/PickerModal';
+import { getDebtLocaleConfig } from '../config/debtLocaleOptions';
 import { useFinance } from '../context/FinanceContext';
 import { getCurrencyMeta, useI18n } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { DebtCategory } from '../types/finance';
-import { POPULAR_BANKS } from '../utils/banks';
 import { FREE_LIMIT_ACTIVE_DEBTS, FREE_LIMIT_PENDING_DEBTS, isFutureDate } from '../utils/finance';
 
 interface Props {
@@ -29,38 +29,24 @@ interface Props {
 
 const MONTH_PRESETS = [3, 6, 9, 12, 24, 36, 48, 60];
 
-type LoanTypeKey =
-  | 'loanType_consumer'
-  | 'loanType_mortgage'
-  | 'loanType_auto'
-  | 'loanType_education'
-  | 'loanType_business'
-  | 'loanType_other';
-
-const LOAN_TYPE_KEYS: LoanTypeKey[] = [
-  'loanType_consumer',
-  'loanType_mortgage',
-  'loanType_auto',
-  'loanType_education',
-  'loanType_business',
-  'loanType_other',
-];
-
 export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
   const insets = useSafeAreaInsets();
-  const { t, formatCurrency, formatDate } = useI18n();
+  const { language, t, formatCurrency, formatDate } = useI18n();
   const { profile, debts, addDebt } = useFinance();
   const curMeta = useMemo(() => getCurrencyMeta(profile.currency), [profile.currency]);
+  const localeDebtConfig = useMemo(() => getDebtLocaleConfig(language), [language]);
 
   const [category, setCategory] = useState<DebtCategory>('loan');
 
   // Loan fields
-  const [loanTypeKey, setLoanTypeKey] = useState<LoanTypeKey>('loanType_consumer');
+  const [loanTypeId, setLoanTypeId] = useState<string>(localeDebtConfig.loanTypes[0].id);
   const [loanBank, setLoanBank] = useState('');
   const [loanTypeModalVisible, setLoanTypeModalVisible] = useState(false);
 
   // Credit card fields
-  const [selectedBankId, setSelectedBankId] = useState<string>('garanti');
+  const [selectedBankId, setSelectedBankId] = useState<string>(
+    localeDebtConfig.creditCardBanks[0].id
+  );
   const [cardDesc, setCardDesc] = useState('');
   const [bankModalVisible, setBankModalVisible] = useState(false);
 
@@ -87,6 +73,18 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
   const [error, setError] = useState('');
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
 
+  const prevLanguageRef = useRef(language);
+  useEffect(() => {
+    if (prevLanguageRef.current !== language) {
+      prevLanguageRef.current = language;
+      setLoanTypeId(localeDebtConfig.loanTypes[0].id);
+      setSelectedBankId(localeDebtConfig.creditCardBanks[0].id);
+      setLoanTypeModalVisible(false);
+      setBankModalVisible(false);
+      setError('');
+    }
+  }, [language, localeDebtConfig]);
+
   const parsedTotal = useMemo(() => {
     const cleaned = totalText.replace(/[^0-9.,]/g, '').replace(',', '.');
     const val = parseFloat(cleaned);
@@ -106,23 +104,28 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
     return 0;
   }, [parsedTotal, parsedInst]);
 
-  const loanOptions = useMemo<PickerOption<LoanTypeKey>[]>(
-    () => LOAN_TYPE_KEYS.map((k) => ({ value: k, label: t(k) })),
-    [t]
+  const loanOptions = useMemo<PickerOption<string>[]>(
+    () => localeDebtConfig.loanTypes.map((item) => ({ value: item.id, label: item.label })),
+    [localeDebtConfig]
   );
 
   const bankOptions = useMemo<PickerOption<string>[]>(
     () => [
-      ...POPULAR_BANKS.map((b) => ({ value: b.id, label: b.label })),
+      ...localeDebtConfig.creditCardBanks.map((b) => ({ value: b.id, label: b.label })),
       { value: 'other', label: t('bank_other') },
     ],
-    [t]
+    [localeDebtConfig, t]
   );
+
+  const selectedLoanTypeLabel =
+    localeDebtConfig.loanTypes.find((item) => item.id === loanTypeId)?.label ??
+    localeDebtConfig.loanTypes[0].label;
 
   const selectedBankLabel =
     selectedBankId === 'other'
       ? t('bank_other')
-      : POPULAR_BANKS.find((b) => b.id === selectedBankId)?.label ?? POPULAR_BANKS[0].label;
+      : (localeDebtConfig.creditCardBanks.find((b) => b.id === selectedBankId)?.label ??
+        localeDebtConfig.creditCardBanks[0].label);
 
   const handleSave = () => {
     setError('');
@@ -146,9 +149,9 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
     let finalDesc: string | undefined;
 
     if (category === 'loan') {
-      finalName = t(loanTypeKey);
+      finalName = selectedLoanTypeLabel;
       finalBankName = loanBank.trim() || finalName;
-      finalDesc = t(loanTypeKey);
+      finalDesc = selectedLoanTypeLabel;
     } else if (category === 'credit_card') {
       finalBankName = selectedBankLabel;
       finalName = selectedBankLabel;
@@ -276,7 +279,7 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
                   activeOpacity={0.75}
                   onPress={() => setLoanTypeModalVisible(true)}
                 >
-                  <Text style={styles.dropdownText}>{t(loanTypeKey)}</Text>
+                  <Text style={styles.dropdownText}>{selectedLoanTypeLabel}</Text>
                   <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
 
@@ -488,8 +491,8 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
         visible={loanTypeModalVisible}
         title={t('addDebt_loanTypeLabel')}
         options={loanOptions}
-        selectedValue={loanTypeKey}
-        onSelect={setLoanTypeKey}
+        selectedValue={loanTypeId}
+        onSelect={setLoanTypeId}
         onClose={() => setLoanTypeModalVisible(false)}
       />
 

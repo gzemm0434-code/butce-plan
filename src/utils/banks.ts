@@ -1,12 +1,4 @@
-export const POPULAR_BANKS: { id: string; label: string }[] = [
-  { id: 'garanti', label: 'Garanti BBVA' },
-  { id: 'ziraat', label: 'Ziraat Bankası' },
-  { id: 'isbank', label: 'İş Bankası' },
-  { id: 'yapikredi', label: 'Yapı Kredi' },
-  { id: 'akbank', label: 'Akbank' },
-  { id: 'qnb', label: 'QNB Finansbank' },
-  { id: 'enpara', label: 'Enpara' },
-  { id: 'vakifbank', label: 'VakıfBank' },
-  { id: 'halkbank', label: 'Halkbank' },
-  { id: 'denizbank', label: 'DenizBank' },
-];
+import { DEBT_LOCALE_OPTIONS, type DebtOptionItem } from '../config/debtLocaleOptions';
+
+export const POPULAR_BANKS: DebtOptionItem[] = DEBT_LOCALE_OPTIONS.tr.creditCardBanks;
+

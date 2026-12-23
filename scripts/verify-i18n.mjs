@@ -248,8 +248,51 @@ if (eurExpected[0] !== 3.63 || eurExpected[1] !== 10.9 || eurExpected[2] !== 54.
   errors++;
 }
 
+// Verify no locale still contains legacy demo wording in Paywall activation/note strings
+for (const code of expectedLocales) {
+  for (const key of ['paywall_activatedMsg', 'paywall_note']) {
+    const val = dicts[code][key];
+    if (/demo|démo|デモ|데모/i.test(val)) {
+      console.error(`[ERROR] ${code}.${key} still contains demo wording: ${val}`);
+      errors++;
+    }
+  }
+}
+
+// Verify debtLocaleOptions.ts covers all 13 locales with >= 5 loanTypes and >= 6 creditCardBanks
+const debtCfgPath = path.join(root, 'src', 'config', 'debtLocaleOptions.ts');
+if (!fs.existsSync(debtCfgPath)) {
+  console.error('[ERROR] Missing src/config/debtLocaleOptions.ts');
+  errors++;
+} else {
+  const debtCfgSrc = fs.readFileSync(debtCfgPath, 'utf8');
+  for (const code of expectedLocales) {
+    const blockRe = new RegExp(`^\\s{2}${code}:\\s*\\{([\\s\\S]*?)^\\s{2}\\},`, 'm');
+    const blockMatch = debtCfgSrc.match(blockRe);
+    if (!blockMatch) {
+      console.error(`[ERROR] debtLocaleOptions.ts missing locale: ${code}`);
+      errors++;
+      continue;
+    }
+    const block = blockMatch[1];
+    const loanSection = block.match(/loanTypes:\s*\[([\s\S]*?)\]/);
+    const bankSection = block.match(/creditCardBanks:\s*\[([\s\S]*?)\]/);
+    const loanCount = loanSection ? (loanSection[1].match(/id:\s*'/g) || []).length : 0;
+    const bankCount = bankSection ? (bankSection[1].match(/id:\s*'/g) || []).length : 0;
+    if (loanCount < 5 || loanCount > 6) {
+      console.error(`[ERROR] debtLocaleOptions.${code}.loanTypes expected 5-6 items, got ${loanCount}`);
+      errors++;
+    }
+    if (bankCount < 6 || bankCount > 8) {
+      console.error(`[ERROR] debtLocaleOptions.${code}.creditCardBanks expected 6-8 items, got ${bankCount}`);
+      errors++;
+    }
+  }
+}
+
 if (errors > 0) {
   console.error(`\nFAILED with ${errors} error(s).`);
   process.exit(1);
 }
-console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), brand names, zero Alert.alert, UI scan, salary-date, payment-day & Paywall FX math verified!`);
+console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), brand names, zero Alert.alert, UI scan, paywall copy, debtLocaleOptions, salary-date, payment-day & Paywall FX math verified!`);
+

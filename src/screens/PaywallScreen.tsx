@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +14,11 @@ import { AppLogo } from '../components/AppLogo';
 import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
 import { useFinance } from '../context/FinanceContext';
 import { getPaywallPrices, useI18n } from '../i18n';
+import {
+  getStorePrices,
+  purchaseSubscriptionPlan,
+  restoreSubscriptionPurchases,
+} from '../services/purchases';
 import { colors, shadow } from '../theme/colors';
 import type { ProPlan } from '../types/finance';
 import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL, openExternalUrl } from '../utils/legal';
@@ -21,13 +27,38 @@ interface Props {
   onClose: () => void;
 }
 
+interface FeedbackModalState {
+  title: string;
+  message: string;
+  closeOnOk?: boolean;
+}
+
 export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
   const insets = useSafeAreaInsets();
   const { t, formatCurrency } = useI18n();
   const { profile, activatePro } = useFinance();
   const [selectedPlan, setSelectedPlan] = useState<ProPlan>(profile.proPlan ?? 'yearly');
-  const [activatedModal, setActivatedModal] = useState(false);
+  const [feedbackModal, setFeedbackModal] = useState<FeedbackModalState | null>(null);
   const [liveTryPerUnit, setLiveTryPerUnit] = useState<number | undefined>(undefined);
+  const [storePrices, setStorePrices] = useState<Partial<Record<ProPlan, string>>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getStorePrices()
+      .then((res) => {
+        if (active && Object.keys(res).length > 0) {
+          setStorePrices(res);
+        }
+      })
+      .catch(() => {
+        // Fallback to formatted FX-converted prices
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setLiveTryPerUnit(undefined);
@@ -56,9 +87,59 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
     [profile.currency, liveTryPerUnit]
   );
 
-  const handleSubscribe = () => {
-    activatePro(selectedPlan);
-    setActivatedModal(true);
+  const weeklyPriceLabel = storePrices.weekly ?? formatCurrency(prices.weekly, profile.currency);
+  const monthlyPriceLabel = storePrices.monthly ?? formatCurrency(prices.monthly, profile.currency);
+  const yearlyPriceLabel = storePrices.yearly ?? formatCurrency(prices.yearly, profile.currency);
+
+  const handleSubscribe = async () => {
+    if (submitting || restoring) return;
+    setSubmitting(true);
+    try {
+      const result = await purchaseSubscriptionPlan(selectedPlan);
+      if (result === 'purchased' || result === 'fallback') {
+        activatePro(selectedPlan);
+        setFeedbackModal({
+          title: t('paywall_activatedTitle'),
+          message: t('paywall_activatedMsg'),
+          closeOnOk: true,
+        });
+      } else if (result === 'error') {
+        setFeedbackModal({
+          title: t('paywall_purchaseErrorTitle'),
+          message: t('paywall_purchaseErrorMsg'),
+        });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    if (submitting || restoring) return;
+    setRestoring(true);
+    try {
+      const result = await restoreSubscriptionPurchases();
+      if (result === 'restored') {
+        activatePro('yearly');
+        setFeedbackModal({
+          title: t('paywall_restoreSuccessTitle'),
+          message: t('paywall_restoreSuccessMsg'),
+          closeOnOk: true,
+        });
+      } else if (result === 'error') {
+        setFeedbackModal({
+          title: t('paywall_restoreEmptyTitle'),
+          message: t('paywall_restoreErrorMsg'),
+        });
+      } else {
+        setFeedbackModal({
+          title: t('paywall_restoreEmptyTitle'),
+          message: t('paywall_restoreEmptyMsg'),
+        });
+      }
+    } finally {
+      setRestoring(false);
+    }
   };
 
   return (
@@ -99,42 +180,59 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
         <View style={styles.plansWrap}>
           <PlanCard
             selected={selectedPlan === 'weekly'}
-            title={t('paywall_weeklyTitle', {
-              price: formatCurrency(prices.weekly, profile.currency),
-            })}
+            title={t('paywall_weeklyTitle', { price: weeklyPriceLabel })}
             period={t('paywall_weeklyPeriod')}
             onPress={() => setSelectedPlan('weekly')}
           />
 
           <PlanCard
             selected={selectedPlan === 'monthly'}
-            title={t('paywall_monthlyTitle', {
-              price: formatCurrency(prices.monthly, profile.currency),
-            })}
+            title={t('paywall_monthlyTitle', { price: monthlyPriceLabel })}
             period={t('paywall_monthlyPeriod')}
             onPress={() => setSelectedPlan('monthly')}
           />
 
           <PlanCard
             selected={selectedPlan === 'yearly'}
-            title={t('paywall_yearlyTitle', {
-              price: formatCurrency(prices.yearly, profile.currency),
-            })}
+            featured
+            title={t('paywall_yearlyTitle', { price: yearlyPriceLabel })}
             period={t('paywall_yearlyPeriod')}
             badge={t('paywall_bestValue')}
-            subtitle={t('paywall_yearlyTrial')}
+            trialBadge={t('paywall_yearlyTrial')}
+            disclosure={t('paywall_yearlyRenewalDisclosure', { price: yearlyPriceLabel })}
             savings={t('paywall_yearlySavings')}
             onPress={() => setSelectedPlan('yearly')}
           />
 
           <TouchableOpacity
-            style={[styles.ctaBtn, shadow.card]}
+            style={[styles.ctaBtn, shadow.card, (submitting || restoring) && styles.btnDisabled]}
             activeOpacity={0.85}
-            onPress={handleSubscribe}
+            disabled={submitting || restoring}
+            onPress={() => void handleSubscribe()}
           >
-            <Text style={styles.ctaText}>
-              {selectedPlan === 'yearly' ? t('paywall_ctaTrial') : t('paywall_ctaSubscribe')}
-            </Text>
+            {submitting ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <Text style={styles.ctaText}>
+                {selectedPlan === 'yearly' ? t('paywall_ctaTrial') : t('paywall_ctaSubscribe')}
+              </Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.restoreBtn}
+            activeOpacity={0.75}
+            disabled={submitting || restoring}
+            onPress={() => void handleRestore()}
+          >
+            {restoring ? (
+              <View style={styles.restoringRow}>
+                <ActivityIndicator size="small" color={colors.primaryDark} />
+                <Text style={styles.restoreBtnText}>{t('paywall_restoring')}</Text>
+              </View>
+            ) : (
+              <Text style={styles.restoreBtnText}>{t('paywall_restoreBtn')}</Text>
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.freeBtn} activeOpacity={0.7} onPress={onClose}>
@@ -162,15 +260,19 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
       </ScrollView>
 
       <ConfirmSheetModal
-        visible={activatedModal}
-        title={t('paywall_activatedTitle')}
-        message={t('paywall_activatedMsg')}
-        onClose={() => setActivatedModal(false)}
+        visible={Boolean(feedbackModal)}
+        title={feedbackModal?.title ?? ''}
+        message={feedbackModal?.message ?? ''}
+        onClose={() => setFeedbackModal(null)}
         actions={[
           {
             label: t('common_ok'),
             variant: 'primary',
-            onPress: onClose,
+            onPress: () => {
+              if (feedbackModal?.closeOnOk) {
+                onClose();
+              }
+            },
           },
         ]}
       />
@@ -189,15 +291,21 @@ const ChecklistRow: React.FC<{ text: string }> = ({ text }) => (
 
 const PlanCard: React.FC<{
   selected: boolean;
+  featured?: boolean;
   title: string;
   period: string;
   badge?: string;
-  subtitle?: string;
+  trialBadge?: string;
+  disclosure?: string;
   savings?: string;
   onPress: () => void;
-}> = ({ selected, title, period, badge, subtitle, savings, onPress }) => (
+}> = ({ selected, featured, title, period, badge, trialBadge, disclosure, savings, onPress }) => (
   <TouchableOpacity
-    style={[styles.planCard, selected && styles.planCardSelected]}
+    style={[
+      styles.planCard,
+      featured && styles.planCardFeatured,
+      selected && styles.planCardSelected,
+    ]}
     activeOpacity={0.8}
     onPress={onPress}
   >
@@ -212,13 +320,18 @@ const PlanCard: React.FC<{
         {selected && <View style={styles.radioInner} />}
       </View>
       <View style={styles.planTextWrap}>
-        <Text style={styles.planTitle}>
+        <Text style={[styles.planTitle, featured && styles.planTitleFeatured]}>
           {title}{' '}
-          <Text style={styles.planPeriod}>{period}</Text>
+          <Text style={[styles.planPeriod, featured && styles.planPeriodFeatured]}>{period}</Text>
         </Text>
-        {(subtitle || savings) && (
+        {(trialBadge || savings) && (
           <View style={styles.planMetaRow}>
-            {subtitle ? <Text style={styles.planSubtitle}>{subtitle}</Text> : null}
+            {trialBadge ? (
+              <View style={styles.trialPill}>
+                <Ionicons name="sparkles-outline" size={12} color={colors.primaryDark} />
+                <Text style={styles.trialPillText}>{trialBadge}</Text>
+              </View>
+            ) : null}
             {savings ? (
               <View style={styles.savingsRow}>
                 <Ionicons name="trending-up-outline" size={13} color={colors.income} />
@@ -227,6 +340,7 @@ const PlanCard: React.FC<{
             ) : null}
           </View>
         )}
+        {disclosure ? <Text style={styles.disclosureText}>{disclosure}</Text> : null}
       </View>
     </View>
   </TouchableOpacity>
@@ -326,8 +440,12 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: colors.border,
-    padding: 18,
+    padding: 16,
     position: 'relative',
+  },
+  planCardFeatured: {
+    padding: 20,
+    borderColor: colors.lavenderTint,
   },
   planCardSelected: {
     borderColor: colors.primary,
@@ -375,27 +493,46 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   planTitle: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
     color: colors.textPrimary,
+  },
+  planTitleFeatured: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: colors.primaryDeep,
   },
   planPeriod: {
     fontSize: 13,
     fontWeight: '500',
     color: colors.textSecondary,
   },
+  planPeriodFeatured: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
   planMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: 8,
     flexWrap: 'wrap',
     gap: 8,
   },
-  planSubtitle: {
+  trialPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.lavenderSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  trialPillText: {
     fontSize: 12,
-    color: colors.textSecondary,
-    fontWeight: '500',
+    color: colors.primaryDark,
+    fontWeight: '700',
   },
   savingsRow: {
     flexDirection: 'row',
@@ -407,6 +544,13 @@ const styles = StyleSheet.create({
     color: colors.income,
     fontWeight: '700',
   },
+  disclosureText: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textSecondary,
+    fontWeight: '500',
+    marginTop: 8,
+  },
   ctaBtn: {
     marginTop: 6,
     height: 56,
@@ -415,13 +559,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  btnDisabled: {
+    opacity: 0.7,
+  },
   ctaText: {
     color: colors.white,
     fontSize: 17,
     fontWeight: '700',
   },
+  restoreBtn: {
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  restoringRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  restoreBtnText: {
+    color: colors.primaryDark,
+    fontSize: 14,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
   freeBtn: {
-    paddingVertical: 10,
+    paddingVertical: 6,
     alignItems: 'center',
   },
   freeBtnText: {
@@ -432,6 +595,7 @@ const styles = StyleSheet.create({
   noteText: {
     textAlign: 'center',
     fontSize: 11,
+    lineHeight: 16,
     color: colors.textMuted,
     marginTop: 2,
   },

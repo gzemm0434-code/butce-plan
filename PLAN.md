@@ -68,7 +68,7 @@
 | **Başlayalım** | Profili kaydeder, `buildPaymentDayTransactions` kuralına göre başlangıç maaş kayıtlarını (mevcut veri yoksa) oluşturur ve Paywall ekranını açar. |
 
 ### 3.5. Pro Abonelik / Paywall Ekranı
-`AppLogo` rozetli mor üst alan, 3 avantaj maddesi, Haftalık/Aylık/Yıllık plan kartları (`₺199,99` / `₺599,99` / `₺2.999,99` baz alınarak **USD**, **EUR** ve diğer para birimlerine güncel döviz kuru ile çevrilir; çevrimdışı durumda güncel yedek kurlar kullanılır), marka uyumlu `ConfirmSheetModal` onay kartı ve en altta tıklanabilir **Gizlilik Politikası** (`https://sites.google.com/view/mobilcuzdanim/home-page`) ile **Kullanım Şartları** (Apple Standard EULA: `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) bağlantılarını içerir.
+`AppLogo` rozetli mor üst alan, 3 avantaj maddesi, Haftalık/Aylık/Yıllık plan kartları (`₺199,99` / `₺599,99` / `₺2.999,99` baz alınarak **USD**, **EUR** ve diğer para birimlerine güncel döviz kuru ile çevrilir; iOS üzerinde RevenueCat StoreKit fiyatları mevcutsa otomatik kullanılır), Apple App Store kuralı (3.1.2) gereği **3 günlük ücretsiz deneme** rozeti, deneme bitiminde çekilecek **tam yıllık fiyatın en belirgin fiyat** olarak vurgulanması ve otomatik yenileme açıklaması, **`Satın Alımları Geri Yükle`** butonu (`restorePurchases()`), marka uyumlu `ConfirmSheetModal` onay kartı ve en altta tıklanabilir **Gizlilik Politikası** (`https://sites.google.com/view/mobilcuzdanim/home-page`) ile **Kullanım Şartları** (Apple Standard EULA: `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) bağlantılarını içerir.
 
 ### 3.6. Ana Sayfa (Bütçe Özeti)
 | Buton / Öğe | Tıklanınca Ne Olur? |
@@ -98,6 +98,7 @@
 |---|---|
 | **Üst Başlık (`AppLogo` + `Mobil Cuzdanim`)** | Sağda canlı kalan bütçe hapını gösterir. |
 | **Borç Ekle** | Ücretsiz sürümde en fazla **1 güncel borç ve 1 bekleyen borç** eklenebilir; her iki kota da doluysa `ConfirmSheetModal` ile Paywall önerir. |
+| **Dile Duyarlı Kredi Türü & Banka Listeleri** | `src/config/debtLocaleOptions.ts` üzerinden 13 desteklenen dilin her birinde ülkeye özgü 6 kredi türü ve 7–8 popüler banka (+ en sonda yerelleştirilmiş `Diğer / Other`) listelenir; dil değiştiğinde seçili değerler otomatik sıfırlanır. |
 | **Bekleyen Borç Toggle (Yeni Borç)** | Açık olduğunda **Başlangıç Tarihi** seçme alanı **gizlenir**; kayıt sırasında gelecek tarih otomatik hesaplanır. |
 | **Tek Tıkla Geri Al (`↩`)** | Onay modalı çıkarmadan son ödenen taksiti **anında** geri alır. |
 | **Tamamlanan Borç Durumu** | Tüm taksitler ödendiğinde yeşil **`Tamamlandı`** rozeti gösterilir; `+ 1 Taksit Öde` ve `↩` gizlenir, **yalnızca `Plan` (salt okunur) ve `Sil` aktif kalır**. |
@@ -125,7 +126,8 @@
 
 ## 5. Derleme, Kalite Kontrol ve iOS Yayına Hazırlık
 - **`app.json`:** `name`: `"Mobil Cuzdanim"`, `slug`: `"morbutce"`, `owner`: `"gizemm04"`, `extra.eas.projectId`: `"e208e2c0-84ec-44b4-ac8c-2de669804b2c"`, `android.package`: `"com.mobilcuzdanim.app"`, `ios.bundleIdentifier`: `"com.mobilcuzdanim.app"`, `ios.buildNumber`: `"1"`, `ios.config.usesNonExemptEncryption`: `false`, `ios.infoPlist.ITSAppUsesNonExemptEncryption`: `false`, `ios.infoPlist.CFBundleDisplayName`: `"Mobil Cuzdanim"`.
+- **RevenueCat (`react-native-purchases@11.1.1`):** CocoaPods (`PurchasesHybridCommon 20.16.0`) ve Expo SDK 54 / RN `0.81.5` uyumlu sürüm kullanılır. Uygulama açılışında `process.env.EXPO_PUBLIC_RC_IOS_KEY` ile başlatılır (`src/services/purchases.ts`; hiçbir anahtar depoya eklenmez).
 - **İkon & Görseller:** `assets/icon.png` (1024×1024 opak RGB), `assets/logo.png`, `assets/splash-icon.png`, `assets/adaptive-icon.png`, `assets/favicon.png`.
-- **`eas.json`:** `package.json` ile aynı ana klasörde; `development`, `preview` ve `production` profillerinin **tamamında** `"android": { "buildType": "apk" }` tanımlıdır.
-- **Doğrulama:** `npx expo-doctor` (18/18), `npx tsc --noEmit`, `node scripts/verify-i18n.mjs` (13 dil × 404 anahtar, sıfır `Alert.alert`, ödeme günü mantık testi), `npx expo export --platform ios`.
+- **`eas.json`:** `package.json` ile aynı ana klasörde; `development`, `preview` ve `production` profillerinin **tamamında** `"android": { "buildType": "apk" }`, `build.production.autoIncrement: true` ve `submit.production.ios.ascAppId: "6851261579"` tanımlıdır (Expo SDK 54 varsayılan olarak Xcode 26 / iOS 26 ile derlenir).
+- **Doğrulama:** `npx expo-doctor`, `npx tsc --noEmit`, `node scripts/verify-i18n.mjs` (13 dil × 419 anahtar, `debtLocaleOptions.ts`, sıfır `Alert.alert`, ödeme günü ve kur testleri), `npx expo prebuild --platform ios --clean --no-install` (dry run).
 - **Android APK:** Release `.aab` paketi Google `bundletool --mode=universal` ile tek parça `.apk` dosyasına dönüştürülür, `zipalign` ile hizalanır ve Android `debug.keystore` kullanılarak `apksigner` ile imzalanır (`MobilCuzdanim-universal-signed.apk`).
