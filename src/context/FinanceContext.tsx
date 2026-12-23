@@ -14,8 +14,9 @@ import type {
   UserProfile,
 } from '../types/finance';
 import {
-  computeNextSalaryDate,
+  buildPaymentDayTransactions,
   createSampleData,
+  daysInMonth,
   generateId,
   getMonthlyInstallment,
 } from '../utils/finance';
@@ -40,7 +41,7 @@ const defaultState: FinanceState = {
   debts: [],
 };
 
-interface AddTransactionInput {
+export interface AddTransactionInput {
   title: string;
   category: TransactionCategory;
   type: TransactionType;
@@ -83,6 +84,7 @@ interface FinanceContextValue {
   toggleNotifications: () => void;
   activatePro: (plan: ProPlan) => void;
   addTransaction: (input: AddTransactionInput) => void;
+  addTransactions: (inputs: AddTransactionInput[]) => void;
   completePendingTransaction: (id: string) => void;
   deleteTransaction: (id: string) => void;
   addDebt: (input: AddDebtInput) => void;
@@ -156,27 +158,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             prev.transactions.length === 0
           ) {
             const salaryTitle = translate(lang, 'sample_salary');
-            const nextPayday = computeNextSalaryDate(data.salaryDay);
-            seededTransactions.push({
-              id: generateId('tx'),
+            const generated = buildPaymentDayTransactions({
               title: salaryTitle,
               category: 'salary',
               type: 'income',
               amount: data.monthlySalary,
-              date: new Date().toISOString(),
-              pending: false,
+              paymentDay: data.salaryDay,
             });
-            seededTransactions.push({
-              id: generateId('tx'),
-              title: salaryTitle,
-              category: 'salary',
-              type: 'income',
-              amount: data.monthlySalary,
-              date: nextPayday.toISOString(),
-              pending: true,
-            });
+            for (const item of generated) {
+              seededTransactions.push({ id: generateId('tx'), ...item });
+            }
           }
 
+          // Never delete or overwrite existing transactions
           return {
             ...prev,
             profile: nextProfile,
@@ -224,6 +218,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }));
       },
 
+      addTransactions: (inputs) => {
+        if (inputs.length === 0) return;
+        const created: Transaction[] = inputs.map((item) => ({
+          id: generateId('tx'),
+          ...item,
+        }));
+        // Strictly append; never remove existing recent or pending transactions
+        setState((prev) => ({
+          ...prev,
+          transactions: [...created, ...prev.transactions],
+        }));
+      },
+
       completePendingTransaction: (id) => {
         setState((prev) => ({
           ...prev,
@@ -241,9 +248,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       },
 
       addDebt: (input) => {
+        let computedStart = input.startDate;
+        if (input.pending && !computedStart) {
+          const now = new Date();
+          const nextMonth = now.getMonth() + 1;
+          const nextYear = nextMonth > 11 ? now.getFullYear() + 1 : now.getFullYear();
+          const normalized = nextMonth % 12;
+          const clampedDay = Math.min(Math.max(1, input.dueDay), daysInMonth(nextYear, normalized));
+          computedStart = new Date(nextYear, normalized, clampedDay, 9, 0, 0, 0).toISOString();
+        }
         const debt: Debt = {
           id: generateId('debt'),
           ...input,
+          startDate: computedStart,
           pending: Boolean(input.pending),
           createdAt: new Date().toISOString(),
         };
@@ -296,9 +313,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       undoDebtInstallment: (id) => {
         setState((prev) => ({
           ...prev,
-          debts: prev.debts.map((d) =>
-            d.id === id ? { ...d, paidInstallments: Math.max(0, d.paidInstallments - 1) } : d
-          ),
+          debts: prev.debts.map((d) => {
+            if (d.id !== id) return d;
+            // Completed debts only allow Delete and Plan viewing
+            if (d.paidInstallments >= d.totalInstallments) return d;
+            return { ...d, paidInstallments: Math.max(0, d.paidInstallments - 1) };
+          }),
         }));
       },
 
@@ -307,6 +327,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ...prev,
           debts: prev.debts.map((d) => {
             if (d.id !== id) return d;
+            // Completed debts are read-only in Plan view
+            if (d.paidInstallments >= d.totalInstallments) return d;
             const nextPaid =
               installmentNumber <= d.paidInstallments
                 ? Math.max(0, installmentNumber - 1)

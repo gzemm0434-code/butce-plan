@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppLogo } from '../components/AppLogo';
+import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
 import { useFinance } from '../context/FinanceContext';
 import { getPaywallPrices, useI18n } from '../i18n';
 import { colors, shadow } from '../theme/colors';
@@ -24,14 +25,13 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
   const { t, formatCurrency } = useI18n();
   const { profile, activatePro } = useFinance();
   const [selectedPlan, setSelectedPlan] = useState<ProPlan>(profile.proPlan ?? 'yearly');
+  const [activatedModal, setActivatedModal] = useState(false);
 
   const prices = useMemo(() => getPaywallPrices(profile.currency), [profile.currency]);
 
   const handleSubscribe = () => {
     activatePro(selectedPlan);
-    Alert.alert(t('paywall_activatedTitle'), t('paywall_activatedMsg'), [
-      { text: t('common_ok'), onPress: onClose },
-    ]);
+    setActivatedModal(true);
   };
 
   return (
@@ -48,9 +48,12 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
           style={[styles.hero, { paddingTop: Math.max(insets.top, 16) + 8 }]}
         >
           <View style={styles.topRow}>
-            <View style={styles.proBadge}>
-              <Ionicons name="ribbon-outline" size={14} color={colors.white} />
-              <Text style={styles.proBadgeText}>{t('paywall_badge')}</Text>
+            <View style={styles.brandBadgeRow}>
+              <AppLogo size={32} />
+              <View style={styles.proBadge}>
+                <Ionicons name="ribbon-outline" size={14} color={colors.white} />
+                <Text style={styles.proBadgeText}>{t('paywall_badge')}</Text>
+              </View>
             </View>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.75}>
               <Ionicons name="close" size={22} color={colors.white} />
@@ -114,6 +117,20 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
           <Text style={styles.noteText}>{t('paywall_note')}</Text>
         </View>
       </ScrollView>
+
+      <ConfirmSheetModal
+        visible={activatedModal}
+        title={t('paywall_activatedTitle')}
+        message={t('paywall_activatedMsg')}
+        onClose={() => setActivatedModal(false)}
+        actions={[
+          {
+            label: t('common_ok'),
+            variant: 'primary',
+            onPress: onClose,
+          },
+        ]}
+      />
     </View>
   );
 };
@@ -192,6 +209,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 20,
   },
+  brandBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   proBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -217,8 +239,8 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     color: colors.white,
-    fontSize: 27,
-    lineHeight: 35,
+    fontSize: 26,
+    lineHeight: 34,
     fontWeight: '800',
     textAlign: 'center',
     marginBottom: 22,

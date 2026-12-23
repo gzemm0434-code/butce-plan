@@ -1,6 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
 import { useFinance } from '../context/FinanceContext';
 import { useI18n } from '../i18n';
 import { colors, shadow } from '../theme/colors';
@@ -24,6 +24,7 @@ export const TransactionDetailScreen: React.FC<Props> = ({ transactionId, onBack
   const insets = useSafeAreaInsets();
   const { t, formatCurrency, formatShortDate } = useI18n();
   const { profile, transactions, completePendingTransaction, deleteTransaction } = useFinance();
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const tx = transactions.find((item) => item.id === transactionId);
 
@@ -49,24 +50,6 @@ export const TransactionDetailScreen: React.FC<Props> = ({ transactionId, onBack
     );
   }
 
-  const handleDelete = () => {
-    Alert.alert(
-      t('txDetail_title'),
-      t('home_txDeleteConfirm', { title: tx.title }),
-      [
-        { text: t('common_cancel'), style: 'cancel' },
-        {
-          text: t('common_delete'),
-          style: 'destructive',
-          onPress: () => {
-            deleteTransaction(tx.id);
-            onBack();
-          },
-        },
-      ]
-    );
-  };
-
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.headerWrap}>
@@ -91,7 +74,6 @@ export const TransactionDetailScreen: React.FC<Props> = ({ transactionId, onBack
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Amount card */}
         <View style={[styles.amountCard, shadow.card]}>
           <View style={styles.iconCircle}>
             <Ionicons name="wallet-outline" size={22} color={colors.primaryDark} />
@@ -103,7 +85,6 @@ export const TransactionDetailScreen: React.FC<Props> = ({ transactionId, onBack
           </Text>
         </View>
 
-        {/* Category card */}
         <View style={[styles.infoCard, shadow.card]}>
           <View style={styles.iconCircle}>
             <Ionicons
@@ -118,7 +99,6 @@ export const TransactionDetailScreen: React.FC<Props> = ({ transactionId, onBack
           </View>
         </View>
 
-        {/* Date card */}
         <View style={[styles.infoCard, shadow.card]}>
           <View style={styles.iconCircle}>
             <Ionicons name="calendar-outline" size={22} color={colors.primaryDark} />
@@ -129,7 +109,6 @@ export const TransactionDetailScreen: React.FC<Props> = ({ transactionId, onBack
           </View>
         </View>
 
-        {/* Type card */}
         <View style={[styles.infoCard, shadow.card]}>
           <View style={styles.iconCircle}>
             <Ionicons
@@ -153,7 +132,6 @@ export const TransactionDetailScreen: React.FC<Props> = ({ transactionId, onBack
           </View>
         </View>
 
-        {/* Description card */}
         <View style={[styles.infoCard, shadow.card]}>
           <View style={styles.iconCircle}>
             <Ionicons name="pencil-outline" size={22} color={colors.primaryDark} />
@@ -181,13 +159,31 @@ export const TransactionDetailScreen: React.FC<Props> = ({ transactionId, onBack
           <TouchableOpacity
             style={[styles.deleteBtn, shadow.card]}
             activeOpacity={0.85}
-            onPress={handleDelete}
+            onPress={() => setDeleteModalOpen(true)}
           >
             <Ionicons name="trash-outline" size={20} color={colors.white} />
             <Text style={styles.btnText}>{t('txDetail_deleteBtn')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <ConfirmSheetModal
+        visible={deleteModalOpen}
+        title={t('txDetail_title')}
+        message={t('home_txDeleteConfirm', { title: tx.title })}
+        onClose={() => setDeleteModalOpen(false)}
+        actions={[
+          { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
+          {
+            label: t('common_delete'),
+            variant: 'primary',
+            onPress: () => {
+              deleteTransaction(tx.id);
+              onBack();
+            },
+          },
+        ]}
+      />
     </View>
   );
 };

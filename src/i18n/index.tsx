@@ -210,10 +210,12 @@ export function translate(
   params?: TranslationParams
 ): string {
   const dict = LOCALES[lang] ?? tr;
-  let value = dict[key] ?? tr[key] ?? key;
+  const raw = dict[key] ?? tr[key];
+  let value = typeof raw === 'string' ? raw : String(key);
   if (params) {
     for (const [paramKey, paramValue] of Object.entries(params)) {
-      value = value.split(`{{${paramKey}}}`).join(String(paramValue));
+      const safeStr = paramValue === undefined || paramValue === null ? '' : String(paramValue);
+      value = value.split(`{{${paramKey}}}`).join(safeStr);
     }
   }
   return value;

@@ -4,6 +4,7 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -12,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarModal } from '../components/CalendarModal';
+import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
 import { ExpenseIllustration } from '../components/ExpenseIllustration';
 import { IncomeIllustration } from '../components/IncomeIllustration';
 import { useFinance } from '../context/FinanceContext';
@@ -20,21 +22,31 @@ import { colors, shadow } from '../theme/colors';
 import type { TransactionCategory } from '../types/finance';
 import {
   EXPENSE_CATEGORIES,
+  FREE_LIMIT_PENDING_TRANSACTIONS,
+  FREE_LIMIT_RECENT_TRANSACTIONS,
   INCOME_CATEGORIES,
+  buildPaymentDayTransactions,
   getCategoryLabelKey,
   isFutureDate,
+  isPaymentDayPassedThisMonth,
 } from '../utils/finance';
 
 interface Props {
   mode: 'expense' | 'income';
   onBack: () => void;
   onSaved: () => void;
+  onOpenPaywall: () => void;
 }
 
-export const AddTransactionScreen: React.FC<Props> = ({ mode, onBack, onSaved }) => {
+export const AddTransactionScreen: React.FC<Props> = ({
+  mode,
+  onBack,
+  onSaved,
+  onOpenPaywall,
+}) => {
   const insets = useSafeAreaInsets();
   const { t, formatDate } = useI18n();
-  const { profile, addTransaction } = useFinance();
+  const { profile, transactions, addTransaction, addTransactions } = useFinance();
 
   const isExpense = mode === 'expense';
   const categories = isExpense ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
@@ -42,10 +54,27 @@ export const AddTransactionScreen: React.FC<Props> = ({ mode, onBack, onSaved })
 
   const [amountText, setAmountText] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<TransactionCategory>(categories[0]);
+  const [usePaymentDay, setUsePaymentDay] = useState(false);
+  const [paymentDayText, setPaymentDayText] = useState(String(new Date().getDate()));
   const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
   const [description, setDescription] = useState('');
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [error, setError] = useState('');
+  const [limitModal, setLimitModal] = useState<{ title: string; message: string } | null>(null);
+
+  const parsedPaymentDay = useMemo(() => {
+    const cleaned = paymentDayText.replace(/[^0-9]/g, '');
+    if (!cleaned) return NaN;
+    return parseInt(cleaned, 10);
+  }, [paymentDayText]);
+
+  const isPaymentDayValid =
+    Number.isInteger(parsedPaymentDay) && parsedPaymentDay >= 1 && parsedPaymentDay <= 31;
+
+  const paymentDayPassed = useMemo(
+    () => (isPaymentDayValid ? isPaymentDayPassedThisMonth(parsedPaymentDay) : false),
+    [isPaymentDayValid, parsedPaymentDay]
+  );
 
   const willBePending = selectedDate ? isFutureDate(selectedDate) : false;
 
@@ -58,9 +87,67 @@ export const AddTransactionScreen: React.FC<Props> = ({ mode, onBack, onSaved })
       return;
     }
 
+    const title = t(getCategoryLabelKey(selectedCategory));
+    const recentCount = transactions.filter((tx) => !tx.pending).length;
+    const pendingCount = transactions.filter((tx) => tx.pending).length;
+
+    if (usePaymentDay) {
+      if (!isPaymentDayValid) {
+        setError(t('onb4_errorInvalidDay'));
+        return;
+      }
+      const generated = buildPaymentDayTransactions({
+        title,
+        category: selectedCategory,
+        type: mode,
+        amount,
+        paymentDay: parsedPaymentDay,
+        note: description.trim() || undefined,
+      });
+      const addingRecent = generated.filter((tx) => !tx.pending).length;
+      const addingPending = generated.filter((tx) => tx.pending).length;
+
+      if (!profile.isPro) {
+        if (addingRecent > 0 && recentCount + addingRecent > FREE_LIMIT_RECENT_TRANSACTIONS) {
+          setLimitModal({
+            title: t('limit_title'),
+            message: t('limit_recentMsg'),
+          });
+          return;
+        }
+        if (addingPending > 0 && pendingCount + addingPending > FREE_LIMIT_PENDING_TRANSACTIONS) {
+          setLimitModal({
+            title: t('limit_title'),
+            message: t('limit_pendingMsg'),
+          });
+          return;
+        }
+      }
+
+      addTransactions(generated);
+      onSaved();
+      return;
+    }
+
     const finalDate = selectedDate ?? new Date();
     const pending = isFutureDate(finalDate);
-    const title = t(getCategoryLabelKey(selectedCategory));
+
+    if (!profile.isPro) {
+      if (!pending && recentCount >= FREE_LIMIT_RECENT_TRANSACTIONS) {
+        setLimitModal({
+          title: t('limit_title'),
+          message: t('limit_recentMsg'),
+        });
+        return;
+      }
+      if (pending && pendingCount >= FREE_LIMIT_PENDING_TRANSACTIONS) {
+        setLimitModal({
+          title: t('limit_title'),
+          message: t('limit_pendingMsg'),
+        });
+        return;
+      }
+    }
 
     addTransaction({
       title,
@@ -84,7 +171,7 @@ export const AddTransactionScreen: React.FC<Props> = ({ mode, onBack, onSaved })
           <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7}>
             <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.topTitle}>
+          <Text style={styles.topTitle} numberOfLines={1}>
             {isExpense ? t('addChooser_expenseTitle') : t('addChooser_incomeTitle')}
           </Text>
           <View style={styles.topSpacer} />
@@ -155,30 +242,83 @@ export const AddTransactionScreen: React.FC<Props> = ({ mode, onBack, onSaved })
               })}
             </View>
 
-            {/* Date */}
-            <View style={styles.labelRow}>
-              <Ionicons name="calendar-outline" size={18} color={colors.primaryDark} />
-              <Text style={styles.fieldLabel}>{t('form_selectDate')}</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.dateBox}
-              activeOpacity={0.75}
-              onPress={() => setCalendarVisible(true)}
-            >
-              <Ionicons name="calendar" size={20} color={colors.primaryDark} />
-              <Text
-                style={[styles.dateText, !selectedDate && styles.datePlaceholder]}
-                numberOfLines={1}
-              >
-                {selectedDate ? formatDate(selectedDate) : t('form_selectDatePlaceholder')}
+            {/* Payment Day Mode Toggle */}
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel} numberOfLines={2}>
+                {t('form_usePaymentDayToggle')}
               </Text>
-            </TouchableOpacity>
+              <Switch
+                value={usePaymentDay}
+                onValueChange={(v) => {
+                  setUsePaymentDay(v);
+                  if (error) setError('');
+                }}
+                trackColor={{ false: colors.lavenderTint, true: colors.primary }}
+                thumbColor={colors.white}
+              />
+            </View>
 
-            {willBePending && (
-              <View style={styles.pendingNote}>
-                <Ionicons name="time-outline" size={15} color={colors.primary} />
-                <Text style={styles.pendingNoteText}>{t('form_futurePendingNote')}</Text>
-              </View>
+            {/* Date or Payment Day */}
+            {usePaymentDay ? (
+              <>
+                <View style={styles.labelRow}>
+                  <Ionicons name="repeat-outline" size={18} color={colors.primaryDark} />
+                  <Text style={styles.fieldLabel}>{t('form_paymentDayLabel')}</Text>
+                </View>
+                <TextInput
+                  value={paymentDayText}
+                  onChangeText={(val) => {
+                    setPaymentDayText(val.replace(/[^0-9]/g, '').slice(0, 2));
+                    if (error) setError('');
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  placeholder="15"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.paymentDayInput}
+                />
+                {isPaymentDayValid && (
+                  <View style={styles.pendingNote}>
+                    <Ionicons
+                      name={paymentDayPassed ? 'time-outline' : 'checkmark-circle-outline'}
+                      size={16}
+                      color={colors.primary}
+                    />
+                    <Text style={styles.pendingNoteText}>
+                      {paymentDayPassed
+                        ? t('form_paymentDayPastHint')
+                        : t('form_paymentDayUpcomingHint')}
+                    </Text>
+                  </View>
+                )}
+              </>
+            ) : (
+              <>
+                <View style={styles.labelRow}>
+                  <Ionicons name="calendar-outline" size={18} color={colors.primaryDark} />
+                  <Text style={styles.fieldLabel}>{t('form_selectDate')}</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.dateBox}
+                  activeOpacity={0.75}
+                  onPress={() => setCalendarVisible(true)}
+                >
+                  <Ionicons name="calendar" size={20} color={colors.primaryDark} />
+                  <Text
+                    style={[styles.dateText, !selectedDate && styles.datePlaceholder]}
+                    numberOfLines={1}
+                  >
+                    {selectedDate ? formatDate(selectedDate) : t('form_selectDatePlaceholder')}
+                  </Text>
+                </TouchableOpacity>
+
+                {willBePending && (
+                  <View style={styles.pendingNote}>
+                    <Ionicons name="time-outline" size={15} color={colors.primary} />
+                    <Text style={styles.pendingNoteText}>{t('form_futurePendingNote')}</Text>
+                  </View>
+                )}
+              </>
             )}
 
             {/* Description */}
@@ -217,6 +357,17 @@ export const AddTransactionScreen: React.FC<Props> = ({ mode, onBack, onSaved })
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         onClose={() => setCalendarVisible(false)}
+      />
+
+      <ConfirmSheetModal
+        visible={Boolean(limitModal)}
+        title={limitModal?.title ?? ''}
+        message={limitModal?.message ?? ''}
+        onClose={() => setLimitModal(null)}
+        actions={[
+          { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
+          { label: t('limit_upgradeBtn'), variant: 'primary', onPress: onOpenPaywall },
+        ]}
       />
     </View>
   );
@@ -334,6 +485,34 @@ const styles = StyleSheet.create({
   catChipTextActive: {
     color: colors.white,
     fontWeight: '700',
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: colors.background,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  switchLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  paymentDayInput: {
+    backgroundColor: colors.background,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    marginBottom: 8,
   },
   dateBox: {
     flexDirection: 'row',

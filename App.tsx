@@ -115,6 +115,7 @@ const AppShell: React.FC = () => {
             mode={overlay.type === 'add_expense' ? 'expense' : 'income'}
             onBack={() => setOverlay({ type: 'add_chooser' })}
             onSaved={() => setOverlay(null)}
+            onOpenPaywall={() => setShowPaywall(true)}
           />
         </>
       );
@@ -140,7 +141,10 @@ const AppShell: React.FC = () => {
       return (
         <>
           <StatusBar style="dark" />
-          <AddDebtScreen onClose={() => setOverlay(null)} />
+          <AddDebtScreen
+            onClose={() => setOverlay(null)}
+            onOpenPaywall={() => setShowPaywall(true)}
+          />
         </>
       );
     }
@@ -182,10 +186,14 @@ const AppShell: React.FC = () => {
           <StatsScreen
             onBack={() => setActiveTab('home')}
             onOpenDebts={() => setActiveTab('debts')}
+            onOpenPaywall={() => setShowPaywall(true)}
           />
         )}
         {activeTab === 'debts' && (
-          <DebtsScreen onOpenAddDebt={() => setOverlay({ type: 'add_debt' })} />
+          <DebtsScreen
+            onOpenAddDebt={() => setOverlay({ type: 'add_debt' })}
+            onOpenPaywall={() => setShowPaywall(true)}
+          />
         )}
         {activeTab === 'settings' && (
           <SettingsScreen onOpenPaywall={() => setShowPaywall(true)} />

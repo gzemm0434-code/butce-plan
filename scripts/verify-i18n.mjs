@@ -60,6 +60,14 @@ for (const code of expectedLocales) {
       errors++;
       continue;
     }
+    if (val === 'undefined' || /\bundefined\b/.test(val)) {
+      console.error(`[ERROR] ${code}.${key} contains literal undefined: ${val}`);
+      errors++;
+    }
+    if (/BütçePlan|BudgetPlan/.test(val)) {
+      console.error(`[ERROR] ${code}.${key} still references old brand name: ${val}`);
+      errors++;
+    }
     const basePh = getPlaceholders(dicts.tr[key]);
     const locPh = getPlaceholders(val);
     if (basePh !== locPh) {
@@ -93,7 +101,7 @@ for (const code of expectedLocales) {
   }
 }
 
-// Check UI source files for hardcoded Turkish characters
+// Check UI source files for hardcoded Turkish characters and legacy Alert.alert calls
 const uiDirs = [path.join(root, 'src', 'screens'), path.join(root, 'src', 'components'), path.join(root, 'App.tsx')];
 const turkishCharsRe = /[ğşçıöüĞŞÇİÖÜ]/;
 
@@ -105,6 +113,10 @@ function scanFile(filePath) {
     if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) return;
     if (turkishCharsRe.test(line)) {
       console.error(`[ERROR] Hardcoded Turkish char in ${path.relative(root, filePath)}:${idx + 1}: ${trimmed}`);
+      errors++;
+    }
+    if (/\bAlert\.alert\s*\(/.test(line)) {
+      console.error(`[ERROR] Unconverted Alert.alert in ${path.relative(root, filePath)}:${idx + 1}: ${trimmed}`);
       errors++;
     }
   });
@@ -123,16 +135,35 @@ for (const entry of uiDirs) {
   }
 }
 
+// Also scan non-UI src files for Alert.alert
+for (const sub of ['context', 'utils', 'i18n']) {
+  const dirPath = path.join(root, 'src', sub);
+  if (!fs.existsSync(dirPath)) continue;
+  for (const file of fs.readdirSync(dirPath)) {
+    if (!file.endsWith('.ts') && !file.endsWith('.tsx')) continue;
+    const fp = path.join(dirPath, file);
+    const lines = fs.readFileSync(fp, 'utf8').split('\n');
+    lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) return;
+      if (/\bAlert\.alert\s*\(/.test(line)) {
+        console.error(`[ERROR] Unconverted Alert.alert in ${path.relative(root, fp)}:${idx + 1}: ${trimmed}`);
+        errors++;
+      }
+    });
+  }
+}
+
 // Print clean sample table across all 13 languages
 console.log('\nSample Translation Audit (13 Locales):');
 for (const code of expectedLocales) {
   const d = dicts[code];
   console.log(
-    `  ${code.padEnd(2)} | ${d.settings_title} | ${d.home_remainingBudget} | ${d.debts_addDebt} | ${d.month_0} | ${d.paywall_bestValue}`
+    `  ${code.padEnd(2)} | ${d.appName} | ${d.settings_title} | ${d.debts_completedBadge} | ${d.confirm_resetTitle}`
   );
 }
 
-// Verify computeNextSalaryDate logic directly
+// Verify computeNextSalaryDate and buildPaymentDayTransactions logic directly
 function daysInMonth(y, m) {
   return new Date(y, m + 1, 0).getDate();
 }
@@ -147,6 +178,23 @@ function computeNextSalaryDate(salaryDay, ref) {
   const norm = nm % 12;
   return new Date(ny, norm, Math.min(safeDay, daysInMonth(ny, norm)));
 }
+function buildPaymentDayTransactions(paymentDay, ref) {
+  const safeDay = Math.min(31, Math.max(1, Math.floor(paymentDay)));
+  const y = ref.getFullYear();
+  const m = ref.getMonth();
+  const curDay = Math.min(safeDay, daysInMonth(y, m));
+  const nm = m + 1;
+  const ny = nm > 11 ? y + 1 : y;
+  const norm = nm % 12;
+  const nextDate = new Date(ny, norm, Math.min(safeDay, daysInMonth(ny, norm)), 9, 0, 0, 0);
+  if (curDay < ref.getDate()) {
+    return [{ date: nextDate, pending: true }];
+  }
+  return [
+    { date: new Date(y, m, curDay, 9, 0, 0, 0), pending: false },
+    { date: nextDate, pending: true },
+  ];
+}
 
 const d1 = computeNextSalaryDate(6, new Date(2026, 11, 22));
 const d2 = computeNextSalaryDate(31, new Date(2027, 1, 10));
@@ -159,8 +207,36 @@ if (d2.getFullYear() !== 2027 || d2.getMonth() !== 1 || d2.getDate() !== 28) {
   errors++;
 }
 
+const pastRes = buildPaymentDayTransactions(15, new Date(2026, 11, 22));
+if (
+  pastRes.length !== 1 ||
+  !pastRes[0].pending ||
+  pastRes[0].date.getFullYear() !== 2027 ||
+  pastRes[0].date.getMonth() !== 0 ||
+  pastRes[0].date.getDate() !== 15
+) {
+  console.error('[ERROR] buildPaymentDayTransactions(15, Dec 22 2026) failed:', pastRes);
+  errors++;
+}
+
+const upcomingRes = buildPaymentDayTransactions(25, new Date(2026, 11, 22));
+if (
+  upcomingRes.length !== 2 ||
+  upcomingRes[0].pending ||
+  upcomingRes[0].date.getFullYear() !== 2026 ||
+  upcomingRes[0].date.getMonth() !== 11 ||
+  upcomingRes[0].date.getDate() !== 25 ||
+  !upcomingRes[1].pending ||
+  upcomingRes[1].date.getFullYear() !== 2027 ||
+  upcomingRes[1].date.getMonth() !== 0 ||
+  upcomingRes[1].date.getDate() !== 25
+) {
+  console.error('[ERROR] buildPaymentDayTransactions(25, Dec 22 2026) failed:', upcomingRes);
+  errors++;
+}
+
 if (errors > 0) {
   console.error(`\nFAILED with ${errors} error(s).`);
   process.exit(1);
 }
-console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), placeholders, UI scan, and salary-date math verified!`);
+console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), brand names, zero Alert.alert, UI scan, salary-date & payment-day math verified!`);

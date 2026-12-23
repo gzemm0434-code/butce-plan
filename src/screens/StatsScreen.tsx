@@ -24,9 +24,10 @@ import {
 interface Props {
   onBack: () => void;
   onOpenDebts: () => void;
+  onOpenPaywall: () => void;
 }
 
-export const StatsScreen: React.FC<Props> = ({ onBack, onOpenDebts }) => {
+export const StatsScreen: React.FC<Props> = ({ onBack, onOpenDebts, onOpenPaywall }) => {
   const insets = useSafeAreaInsets();
   const { t, formatCurrency, formatPercent, formatShortMonth } = useI18n();
   const { profile, transactions, debts } = useFinance();
@@ -206,14 +207,39 @@ export const StatsScreen: React.FC<Props> = ({ onBack, onOpenDebts }) => {
           <MonthlyLineChart data={monthlySeries} height={190} />
         </View>
 
-        {/* Side-by-Side Expense Category Donut Card */}
+        {/* Side-by-Side Expense Category Donut Card (Pro-only) */}
         <View style={[styles.card, shadow.card]}>
-          <View style={styles.cardHeaderLeft}>
-            <Ionicons name="pie-chart" size={20} color={colors.primaryDark} />
-            <Text style={styles.cardTitle}>{t('stats_expenseCategoryDist')}</Text>
+          <View style={styles.cardHeaderRow}>
+            <View style={styles.cardHeaderLeft}>
+              <Ionicons name="pie-chart" size={20} color={colors.primaryDark} />
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                {t('stats_expenseCategoryDist')}
+              </Text>
+            </View>
+            {!profile.isPro && (
+              <View style={styles.proBadgePill}>
+                <Ionicons name="lock-closed" size={11} color={colors.white} />
+                <Text style={styles.proBadgeText}>PRO</Text>
+              </View>
+            )}
           </View>
 
-          {metrics.breakdown.length === 0 ? (
+          {!profile.isPro ? (
+            <TouchableOpacity
+              style={styles.proLockCard}
+              activeOpacity={0.85}
+              onPress={onOpenPaywall}
+            >
+              <View style={styles.proLockIconWrap}>
+                <Ionicons name="lock-closed" size={24} color={colors.primary} />
+              </View>
+              <Text style={styles.proLockTitle}>{t('proLock_title')}</Text>
+              <Text style={styles.proLockDesc}>{t('proLock_expenseChartDesc')}</Text>
+              <View style={styles.proLockBtn}>
+                <Text style={styles.proLockBtnText}>{t('proLock_upgradeBtn')}</Text>
+              </View>
+            </TouchableOpacity>
+          ) : metrics.breakdown.length === 0 ? (
             <Text style={styles.emptyText}>{t('stats_noExpenses')}</Text>
           ) : (
             <View style={styles.donutSideRow}>
@@ -243,8 +269,8 @@ export const StatsScreen: React.FC<Props> = ({ onBack, onOpenDebts }) => {
           )}
         </View>
 
-        {/* Detailed Category Breakdown */}
-        {metrics.breakdown.length > 0 && (
+        {/* Detailed Category Breakdown (Pro-only) */}
+        {profile.isPro && metrics.breakdown.length > 0 && (
           <View style={[styles.card, shadow.card]}>
             <Text style={styles.cardTitleSolo}>{t('stats_categoryBreakdown')}</Text>
             <View style={styles.breakdownList}>
@@ -259,10 +285,10 @@ export const StatsScreen: React.FC<Props> = ({ onBack, onOpenDebts }) => {
                   </View>
                   <View style={styles.breakdownMid}>
                     <View style={styles.breakdownTop}>
-                      <Text style={styles.breakdownName}>
+                      <Text style={styles.breakdownName} numberOfLines={1}>
                         {t(getCategoryLabelKey(item.category))}
                       </Text>
-                      <Text style={styles.breakdownAmount}>
+                      <Text style={styles.breakdownAmount} numberOfLines={1}>
                         {formatCurrency(item.amount, profile.currency, profile.privacyMode)}
                       </Text>
                     </View>
@@ -467,11 +493,73 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 1,
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '800',
     color: colors.primaryDark,
+    flexShrink: 1,
+  },
+  proBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  proBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.white,
+    letterSpacing: 0.5,
+  },
+  proLockCard: {
+    marginTop: 14,
+    backgroundColor: '#F6F2FC',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#D6C8F0',
+    paddingHorizontal: 20,
+    paddingVertical: 22,
+    alignItems: 'center',
+  },
+  proLockIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.lavenderSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  proLockTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  proLockDesc: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: 14,
+  },
+  proLockBtn: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    borderRadius: 18,
+  },
+  proLockBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.white,
   },
   cardTitleSolo: {
     fontSize: 16,

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "BütçePlan",
+    "name": "Mobil Cuzdanim",
     "slug": "morbutce",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,18 +11,27 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#6D52A5"
+      "backgroundColor": "#6D28D9"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.gizemm04.butceplan"
+      "bundleIdentifier": "com.gizemm04.butceplan",
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "Mobil Cuzdanim",
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "package": "com.gizemm04.butceplan",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#6D52A5"
+        "backgroundColor": "#6D28D9"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
@@ -34,6 +43,9 @@
       "eas": {
         "projectId": "e208e2c0-84ec-44b4-ac8c-2de669804b2c"
       }
-    }
+    },
+    "plugins": [
+      "expo-font"
+    ]
   }
 }

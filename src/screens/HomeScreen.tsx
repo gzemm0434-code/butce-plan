@@ -134,15 +134,67 @@ export const HomeScreen: React.FC<Props> = ({
 
         {/* Recent Transactions */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t('home_recentTransactions')}</Text>
+          <Text style={styles.sectionTitle} numberOfLines={1}>
+            {t('home_recentTransactions')}
+          </Text>
           <TouchableOpacity onPress={onOpenAllTransactions} activeOpacity={0.7}>
             <Text style={styles.seeAllText}>{t('home_seeAll')}</Text>
           </TouchableOpacity>
         </View>
 
         {completedTransactions.length === 0 ? (
-          <View style={[styles.emptyCard, shadow.card]}>
-            <Text style={styles.emptyText}>{t('home_emptyRecent')}</Text>
+          <View style={styles.listGap}>
+            <TouchableOpacity
+              style={styles.sampleTxRow}
+              activeOpacity={0.78}
+              onPress={onOpenAddChooser}
+            >
+              <View style={styles.txIconWrap}>
+                <Ionicons name="cash-outline" size={20} color={colors.primary} />
+              </View>
+              <View style={styles.txMeta}>
+                <View style={styles.sampleTitleRow}>
+                  <Text style={styles.txTitle} numberOfLines={1}>
+                    {t('sample_salary')}
+                  </Text>
+                  <View style={styles.sampleBadge}>
+                    <Text style={styles.sampleBadgeText}>{t('sample_badge')}</Text>
+                  </View>
+                </View>
+                <Text style={styles.txDate} numberOfLines={1}>
+                  {t('sample_datePrefix', { date: formatShortDate(new Date().toISOString()) })}
+                </Text>
+              </View>
+              <Text style={[styles.txAmount, styles.sampleAmountIncome]} numberOfLines={1}>
+                + {formatCurrency(profile.monthlySalary > 0 ? profile.monthlySalary : 25000, profile.currency, profile.privacyMode, 0)}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.sampleTxRow}
+              activeOpacity={0.78}
+              onPress={onOpenAddChooser}
+            >
+              <View style={styles.txIconWrap}>
+                <Ionicons name="shirt-outline" size={20} color={colors.primary} />
+              </View>
+              <View style={styles.txMeta}>
+                <View style={styles.sampleTitleRow}>
+                  <Text style={styles.txTitle} numberOfLines={1}>
+                    {t('cat_clothing')}
+                  </Text>
+                  <View style={styles.sampleBadge}>
+                    <Text style={styles.sampleBadgeText}>{t('sample_badge')}</Text>
+                  </View>
+                </View>
+                <Text style={styles.txDate} numberOfLines={1}>
+                  {t('sample_tapToAdd')}
+                </Text>
+              </View>
+              <Text style={[styles.txAmount, styles.sampleAmountExpense]} numberOfLines={1}>
+                - {formatCurrency(profile.currency === 'JPY' ? 12000 : profile.currency === 'KRW' ? 95000 : profile.currency === 'TRY' ? 1250 : 120, profile.currency, profile.privacyMode, 0)}
+              </Text>
+            </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.listGap}>
@@ -164,13 +216,16 @@ export const HomeScreen: React.FC<Props> = ({
                   <Text style={styles.txTitle} numberOfLines={1}>
                     {tx.title}
                   </Text>
-                  <Text style={styles.txDate}>{formatShortDate(tx.date)}</Text>
+                  <Text style={styles.txDate} numberOfLines={1}>
+                    {formatShortDate(tx.date)}
+                  </Text>
                 </View>
                 <Text
                   style={[
                     styles.txAmount,
                     { color: tx.type === 'income' ? colors.income : colors.expense },
                   ]}
+                  numberOfLines={1}
                 >
                   {tx.type === 'income' ? '+ ' : '- '}
                   {formatCurrency(tx.amount, profile.currency, profile.privacyMode)}
@@ -182,13 +237,37 @@ export const HomeScreen: React.FC<Props> = ({
 
         {/* Pending Transactions */}
         <View style={[styles.sectionHeader, styles.pendingHeader]}>
-          <Text style={styles.sectionTitle}>{t('home_pendingTransactions')}</Text>
+          <Text style={styles.sectionTitle} numberOfLines={1}>
+            {t('home_pendingTransactions')}
+          </Text>
         </View>
 
         {pendingTransactions.length === 0 ? (
-          <View style={[styles.emptyCard, shadow.card]}>
-            <Text style={styles.emptyText}>{t('home_emptyPending')}</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.sampleTxRow}
+            activeOpacity={0.78}
+            onPress={onOpenAddChooser}
+          >
+            <View style={styles.txIconWrap}>
+              <Ionicons name="time-outline" size={20} color={colors.primary} />
+            </View>
+            <View style={styles.txMeta}>
+              <View style={styles.sampleTitleRow}>
+                <Text style={styles.txTitle} numberOfLines={1}>
+                  {t('cat_rent')}
+                </Text>
+                <View style={styles.sampleBadge}>
+                  <Text style={styles.sampleBadgeText}>{t('sample_badge')}</Text>
+                </View>
+              </View>
+              <Text style={styles.txDate} numberOfLines={1}>
+                {t('sample_tapToAdd')}
+              </Text>
+            </View>
+            <Text style={[styles.txAmount, styles.sampleAmountExpense]} numberOfLines={1}>
+              - {formatCurrency(profile.currency === 'JPY' ? 95000 : profile.currency === 'KRW' ? 850000 : profile.currency === 'TRY' ? 18000 : 1200, profile.currency, profile.privacyMode, 0)}
+            </Text>
+          </TouchableOpacity>
         ) : (
           <View style={styles.listGap}>
             {pendingTransactions.map((tx) => (
@@ -205,13 +284,16 @@ export const HomeScreen: React.FC<Props> = ({
                   <Text style={styles.txTitle} numberOfLines={1}>
                     {tx.title}
                   </Text>
-                  <Text style={styles.txDate}>{formatShortDate(tx.date)}</Text>
+                  <Text style={styles.txDate} numberOfLines={1}>
+                    {formatShortDate(tx.date)}
+                  </Text>
                 </View>
                 <Text
                   style={[
                     styles.txAmount,
                     { color: tx.type === 'income' ? colors.income : colors.expense },
                   ]}
+                  numberOfLines={1}
                 >
                   {tx.type === 'income' ? '+ ' : '- '}
                   {formatCurrency(tx.amount, profile.currency, profile.privacyMode)}
@@ -349,11 +431,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
+    gap: 8,
   },
   pendingHeader: {
     marginTop: 22,
   },
   sectionTitle: {
+    flex: 1,
     fontSize: 18,
     fontWeight: '800',
     color: colors.primaryDark,
@@ -392,6 +476,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
+    flexShrink: 1,
   },
   txDate: {
     marginTop: 2,
@@ -401,6 +486,43 @@ const styles = StyleSheet.create({
   txAmount: {
     fontSize: 15,
     fontWeight: '800',
+    flexShrink: 0,
+  },
+  sampleTxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FAF8FF',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#D6C8F0',
+  },
+  sampleTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sampleBadge: {
+    backgroundColor: colors.lavenderSoft,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    flexShrink: 0,
+  },
+  sampleBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    letterSpacing: 0.4,
+  },
+  sampleAmountIncome: {
+    color: colors.income,
+    opacity: 0.72,
+  },
+  sampleAmountExpense: {
+    color: colors.expense,
+    opacity: 0.72,
   },
   emptyCard: {
     backgroundColor: colors.surface,

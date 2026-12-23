@@ -1,6 +1,6 @@
 export const tr = {
   // App & Common
-  appName: 'BütçePlan',
+  appName: 'Mobil Cuzdanim',
   common_continue: 'Devam Et',
   common_start: 'Başlayalım',
   common_save: 'Kaydet',
@@ -231,7 +231,7 @@ export const tr = {
   settings_title: 'Ayarlar',
   settings_subtitle: 'Profilini, dilini ve uygulama tercihlerini yönet.',
   settings_salarySummary: 'Maaş: {{amount}} • Ayın {{day}}. günü',
-  settings_proActiveTitle: 'BütçePlan Pro Aktif',
+  settings_proActiveTitle: 'Mobil Cuzdanim Pro Aktif',
   settings_proActiveDesc: 'Tüm gelişmiş planlama özellikleri açık.',
   settings_proUpgradeTitle: "Pro'ya Yükselt",
   settings_proUpgradeDesc: 'Sınırsız taksit ve gelişmiş raporların kilidini aç.',
@@ -414,6 +414,34 @@ export const tr = {
   settings_resetDefaultBtn: 'Verileri Varsayılana Sıfırla',
   settings_logoutBtn: 'Çıkış Yap',
   settings_logoutConfirm: 'Kurulum ekranına dönmek istediğine emin misin?',
+
+  // Mobil Cuzdanim v4: Pro locks, limits, samples & themed confirm sheet
+  proLock_title: 'Pro Özellik',
+  proLock_expenseChartDesc: 'Gider kategori dağılımı grafiğini ve detaylı kırılımı görmek için Pro plana geçin.',
+  proLock_upgradeBtn: 'Pro\'ya Geç',
+  proLock_calendarTitle: 'Aylık Takvim Geçişi',
+  proLock_calendarDesc: 'Diğer ayların ödeme takvimini incelemek için Pro plana geçin.',
+  limit_title: 'Ücretsiz Plan Limiti',
+  limit_recentMsg: 'Ücretsiz planda en fazla 3 adet son harcama/işlem ekleyebilirsiniz. Sınırsız kayıt için Pro plana geçin.',
+  limit_pendingMsg: 'Ücretsiz planda en fazla 1 adet bekleyen işlem ekleyebilirsiniz. Sınırsız kayıt için Pro plana geçin.',
+  limit_debtMsg: 'Ücretsiz planda toplam en fazla 2 adet borç (güncel + bekleyen) ekleyebilirsiniz. Sınırsız takip için Pro plana geçin.',
+  limit_upgradeBtn: 'Pro\'ya Geç',
+  sample_badge: 'ÖRNEK',
+  sample_cardBadge: 'ÖRNEK KART',
+  sample_datePrefix: 'örn, {{date}}',
+  sample_tapToAdd: 'İlk kaydınızı eklemek için dokunun',
+  form_usePaymentDayToggle: 'Ödeme günü (1-31) ile ekle',
+  form_paymentDayLabel: 'Ödeme Günü (1 - 31)',
+  form_paymentDayPastHint: 'Bu ay geçtiği için sadece ileri tarihli bekleyen işlemlere eklenecek.',
+  form_paymentDayUpcomingHint: 'Bu ay henüz gelmediği için hem son işlemlere hem bekleyen işlemlere eklenecek.',
+  debts_completedBadge: 'Tamamlandı',
+  debts_completedReadOnly: 'Bu borç tamamlandı. Yalnızca plan görüntülenebilir veya silinebilir.',
+  confirm_resetTitle: 'Verileri sıfırla',
+  confirm_resetMsg: 'Tüm veriler varsayılana dönecek',
+  confirm_resetBtn: 'Sıfırla',
+  confirm_cancelBtn: 'İptal',
+  onb4_pastHint: 'Bu ayın maaş günü geçtiği için kayıt sadece ileri tarihli Bekleyen İşlemler listesine eklenecek.',
+  onb4_upcomingHint: 'Bu ayın maaş günü henüz gelmediği için kayıt hem bu aya hem de gelecek ayın Bekleyen İşlemler listesine eklenecek.',
 };
 
 export type TranslationKey = keyof typeof tr;

@@ -13,16 +13,18 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarModal } from '../components/CalendarModal';
+import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
 import { PickerModal, type PickerOption } from '../components/PickerModal';
 import { useFinance } from '../context/FinanceContext';
 import { getCurrencyMeta, useI18n } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { DebtCategory } from '../types/finance';
 import { POPULAR_BANKS } from '../utils/banks';
-import { isFutureDate } from '../utils/finance';
+import { FREE_LIMIT_TOTAL_DEBTS, isFutureDate } from '../utils/finance';
 
 interface Props {
   onClose: () => void;
+  onOpenPaywall: () => void;
 }
 
 const MONTH_PRESETS = [3, 6, 9, 12, 24, 36, 48, 60];
@@ -44,10 +46,10 @@ const LOAN_TYPE_KEYS: LoanTypeKey[] = [
   'loanType_other',
 ];
 
-export const AddDebtScreen: React.FC<Props> = ({ onClose }) => {
+export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
   const insets = useSafeAreaInsets();
   const { t, formatCurrency, formatDate } = useI18n();
-  const { profile, addDebt } = useFinance();
+  const { profile, debts, addDebt } = useFinance();
   const curMeta = useMemo(() => getCurrencyMeta(profile.currency), [profile.currency]);
 
   const [category, setCategory] = useState<DebtCategory>('loan');
@@ -78,6 +80,7 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose }) => {
   const [calendarVisible, setCalendarVisible] = useState(false);
 
   const [error, setError] = useState('');
+  const [limitModalVisible, setLimitModalVisible] = useState(false);
 
   const parsedTotal = useMemo(() => {
     const cleaned = totalText.replace(/[^0-9.,]/g, '').replace(',', '.');
@@ -118,6 +121,11 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose }) => {
 
   const handleSave = () => {
     setError('');
+
+    if (!profile.isPro && debts.length >= FREE_LIMIT_TOTAL_DEBTS) {
+      setLimitModalVisible(true);
+      return;
+    }
 
     let finalName = '';
     let finalBankName: string | undefined;
@@ -163,6 +171,8 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose }) => {
       ? Math.max(0, Math.min(parsedInst, parseInt(paidRaw, 10)))
       : 0;
 
+    // When "Bekleyen borc olarak ekle" toggle is ON, startDate input is hidden
+    // and FinanceContext automatically computes a future startDate from dueDay.
     const effectivePending = isPending || isFutureDate(startDate);
 
     addDebt({
@@ -174,7 +184,7 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose }) => {
       totalInstallments: parsedInst,
       paidInstallments,
       dueDay,
-      startDate: startDate.toISOString(),
+      startDate: isPending ? undefined : startDate.toISOString(),
       pending: effectivePending,
     });
     onClose();
@@ -435,7 +445,7 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose }) => {
               />
             </View>
 
-            {(isPending || isFutureDate(startDate)) && (
+            {!isPending && (
               <View style={styles.fieldSpacing}>
                 <Text style={styles.fieldLabel}>{t('addDebt_startDate')}</Text>
                 <TouchableOpacity
@@ -489,6 +499,17 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose }) => {
         selectedDate={startDate}
         onSelectDate={setStartDate}
         onClose={() => setCalendarVisible(false)}
+      />
+
+      <ConfirmSheetModal
+        visible={limitModalVisible}
+        title={t('limit_title')}
+        message={t('limit_debtMsg')}
+        onClose={() => setLimitModalVisible(false)}
+        actions={[
+          { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
+          { label: t('limit_upgradeBtn'), variant: 'primary', onPress: onOpenPaywall },
+        ]}
       />
     </View>
   );

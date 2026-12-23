@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppLogo } from '../components/AppLogo';
 import { PickerModal, type PickerOption } from '../components/PickerModal';
 import { WalletIllustration } from '../components/WalletIllustration';
 import { useFinance } from '../context/FinanceContext';
@@ -25,7 +26,7 @@ import {
 } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { IncomeType } from '../types/finance';
-import { computeNextSalaryDate } from '../utils/finance';
+import { computeNextSalaryDate, isPaymentDayPassedThisMonth } from '../utils/finance';
 
 interface Props {
   onFinished: () => void;
@@ -211,7 +212,8 @@ export const OnboardingScreen: React.FC<Props> = ({ onFinished }) => {
               </TouchableOpacity>
 
               <View style={styles.centerIllustration}>
-                <WalletIllustration size={126} />
+                <AppLogo size={88} style={shadow.card} />
+                <Text style={styles.brandWordmark}>{t('appName')}</Text>
               </View>
 
               <Text style={styles.titleCenter}>{t('onb1_title')}</Text>
@@ -437,6 +439,25 @@ export const OnboardingScreen: React.FC<Props> = ({ onFinished }) => {
 
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
+              {isSalaryDayValid && (
+                <View style={styles.infoBox}>
+                  <Ionicons
+                    name={
+                      isPaymentDayPassedThisMonth(parsedSalaryDay)
+                        ? 'time-outline'
+                        : 'checkmark-circle-outline'
+                    }
+                    size={20}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.infoBoxText}>
+                    {isPaymentDayPassedThisMonth(parsedSalaryDay)
+                      ? t('onb4_pastHint')
+                      : t('onb4_upcomingHint')}
+                  </Text>
+                </View>
+              )}
+
               <View style={styles.infoBox}>
                 <Ionicons name="sparkles-outline" size={20} color={colors.primary} />
                 <Text style={styles.infoBoxText}>{t('onb4_info')}</Text>
@@ -591,6 +612,13 @@ const styles = StyleSheet.create({
   centerIllustration: {
     alignItems: 'center',
     marginVertical: 14,
+  },
+  brandWordmark: {
+    marginTop: 10,
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    letterSpacing: 0.3,
   },
   title: {
     fontSize: 28,

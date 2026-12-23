@@ -1,6 +1,10 @@
 import type { CurrencyCode, LanguageCode, TranslationKey } from '../i18n';
 import { translate } from '../i18n';
-import type { Debt, DebtStatus, Transaction, TransactionCategory } from '../types/finance';
+import type { Debt, DebtStatus, Transaction, TransactionCategory, TransactionType } from '../types/finance';
+
+export const FREE_LIMIT_RECENT_TRANSACTIONS = 3;
+export const FREE_LIMIT_PENDING_TRANSACTIONS = 1;
+export const FREE_LIMIT_TOTAL_DEBTS = 2;
 
 export const EXPENSE_CATEGORIES: TransactionCategory[] = [
   'rent',
@@ -111,6 +115,75 @@ export function computeNextSalaryDate(salaryDay: number, referenceDate = new Dat
   const normalizedMonth = nextMonth % 12;
   const nextMonthDay = Math.min(safeDay, daysInMonth(nextYear, normalizedMonth));
   return new Date(nextYear, normalizedMonth, nextMonthDay, 9, 0, 0, 0);
+}
+
+export function isPaymentDayPassedThisMonth(paymentDay: number, referenceDate = new Date()): boolean {
+  const safeDay = Math.min(31, Math.max(1, Math.floor(paymentDay)));
+  const currentMonthDay = Math.min(safeDay, daysInMonth(referenceDate.getFullYear(), referenceDate.getMonth()));
+  return currentMonthDay < referenceDate.getDate();
+}
+
+export function buildPaymentDayTransactions(
+  params: {
+    title: string;
+    category: TransactionCategory;
+    type: TransactionType;
+    amount: number;
+    paymentDay: number;
+    note?: string;
+  },
+  referenceDate = new Date()
+): Omit<Transaction, 'id'>[] {
+  const safeDay = Math.min(31, Math.max(1, Math.floor(params.paymentDay)));
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth();
+  const todayDay = referenceDate.getDate();
+
+  const currentMonthDay = Math.min(safeDay, daysInMonth(year, month));
+  const nextMonth = month + 1;
+  const nextYear = nextMonth > 11 ? year + 1 : year;
+  const normalizedNextMonth = nextMonth % 12;
+  const nextMonthDay = Math.min(safeDay, daysInMonth(nextYear, normalizedNextMonth));
+  const nextDate = new Date(nextYear, normalizedNextMonth, nextMonthDay, 9, 0, 0, 0);
+
+  // Rule:
+  // - Passed day in current month (e.g. today 22, entered 15) -> ONLY future pending transaction.
+  // - Upcoming/today day in current month (e.g. today 22, entered 25) -> BOTH current recent AND next-month pending.
+  if (currentMonthDay < todayDay) {
+    return [
+      {
+        title: params.title,
+        category: params.category,
+        type: params.type,
+        amount: params.amount,
+        date: nextDate.toISOString(),
+        pending: true,
+        note: params.note,
+      },
+    ];
+  }
+
+  const currentDate = new Date(year, month, currentMonthDay, 9, 0, 0, 0);
+  return [
+    {
+      title: params.title,
+      category: params.category,
+      type: params.type,
+      amount: params.amount,
+      date: currentDate.toISOString(),
+      pending: false,
+      note: params.note,
+    },
+    {
+      title: params.title,
+      category: params.category,
+      type: params.type,
+      amount: params.amount,
+      date: nextDate.toISOString(),
+      pending: true,
+      note: params.note,
+    },
+  ];
 }
 
 export function computeBudgetSummary(transactions: Transaction[], monthlySalary: number) {
@@ -343,15 +416,6 @@ export function createSampleData(
     },
     {
       id: generateId('tx'),
-      title: translate(lang, 'sample_bills'),
-      category: 'bills',
-      type: 'expense',
-      amount: roundAmt(1850),
-      date: dayAgo(6),
-      pending: false,
-    },
-    {
-      id: generateId('tx'),
       title: translate(lang, 'sample_salary'),
       category: 'salary',
       type: 'income',
@@ -376,20 +440,6 @@ export function createSampleData(
       startDate: dayAgo(30),
       pending: false,
       createdAt: dayAgo(60),
-    },
-    {
-      id: generateId('debt'),
-      name: translate(lang, 'sample_debtLoan'),
-      bankName: translate(lang, 'sample_bank'),
-      description: translate(lang, 'loanType_consumer'),
-      category: 'loan',
-      totalAmount: roundAmt(60000),
-      totalInstallments: 12,
-      paidInstallments: 3,
-      dueDay: 15,
-      startDate: dayAgo(60),
-      pending: false,
-      createdAt: dayAgo(90),
     },
     {
       id: generateId('debt'),

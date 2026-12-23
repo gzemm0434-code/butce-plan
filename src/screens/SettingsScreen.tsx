@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,8 +13,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppLogo } from '../components/AppLogo';
+import { ConfirmSheetModal, type ConfirmAction } from '../components/ConfirmSheetModal';
 import { PickerModal, type PickerOption } from '../components/PickerModal';
 import { useFinance } from '../context/FinanceContext';
 import {
@@ -53,6 +53,11 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
+  const [confirmSheet, setConfirmSheet] = useState<{
+    title: string;
+    message: string;
+    actions: ConfirmAction[];
+  } | null>(null);
 
   const [editName, setEditName] = useState(profile.fullName);
   const [editSalary, setEditSalary] = useState(String(profile.monthlySalary));
@@ -125,37 +130,47 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
   };
 
   const handleLoadSample = () => {
-    Alert.alert(t('settings_loadSampleTitle'), t('settings_loadSampleConfirm'), [
-      { text: t('common_cancel'), style: 'cancel' },
-      {
-        text: t('common_confirm'),
-        onPress: () => {
-          loadSampleData(language);
-          Alert.alert(t('settings_loadSampleTitle'), t('settings_loadSampleDone'));
+    setConfirmSheet({
+      title: t('settings_loadSampleTitle'),
+      message: t('settings_loadSampleConfirm'),
+      actions: [
+        { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
+        {
+          label: t('common_confirm'),
+          variant: 'primary',
+          onPress: () => {
+            loadSampleData(language);
+            setConfirmSheet({
+              title: t('settings_loadSampleTitle'),
+              message: t('settings_loadSampleDone'),
+              actions: [{ label: t('common_ok'), variant: 'primary', onPress: () => {} }],
+            });
+          },
         },
-      },
-    ]);
+      ],
+    });
   };
 
   const handleResetAll = () => {
-    Alert.alert(t('settings_resetDefaultBtn'), t('settings_resetAllConfirm'), [
-      { text: t('common_cancel'), style: 'cancel' },
-      {
-        text: t('common_delete'),
-        style: 'destructive',
-        onPress: resetAllData,
-      },
-    ]);
+    setConfirmSheet({
+      title: t('confirm_resetTitle'),
+      message: t('confirm_resetMsg'),
+      actions: [
+        { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
+        { label: t('confirm_resetBtn'), variant: 'primary', onPress: resetAllData },
+      ],
+    });
   };
 
   const handleLogout = () => {
-    Alert.alert(t('settings_logoutBtn'), t('settings_logoutConfirm'), [
-      { text: t('common_cancel'), style: 'cancel' },
-      {
-        text: t('common_confirm'),
-        onPress: restartOnboarding,
-      },
-    ]);
+    setConfirmSheet({
+      title: t('settings_logoutBtn'),
+      message: t('settings_logoutConfirm'),
+      actions: [
+        { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
+        { label: t('common_confirm'), variant: 'primary', onPress: restartOnboarding },
+      ],
+    });
   };
 
   return (
@@ -166,17 +181,7 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
       >
         {/* Top Greeting Row */}
         <View style={styles.greetingRow}>
-          <LinearGradient
-            colors={[colors.gradientStart, colors.primaryDark]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.avatarCircle, shadow.card]}
-          >
-            <Ionicons name="person" size={30} color={colors.white} />
-            <View style={styles.avatarMiniWallet}>
-              <Ionicons name="wallet" size={13} color={colors.primaryDark} />
-            </View>
-          </LinearGradient>
+          <AppLogo size={58} style={shadow.card} />
           <View style={styles.greetingTextWrap}>
             <Text style={styles.greetingName} numberOfLines={1}>
               {t('home_greeting', { name: displayName })}
@@ -440,6 +445,14 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
         searchPlaceholder={t('common_search')}
         emptyText={t('common_noResults')}
       />
+
+      <ConfirmSheetModal
+        visible={Boolean(confirmSheet)}
+        title={confirmSheet?.title ?? ''}
+        message={confirmSheet?.message ?? ''}
+        actions={confirmSheet?.actions ?? []}
+        onClose={() => setConfirmSheet(null)}
+      />
     </View>
   );
 };
@@ -459,25 +472,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
     marginBottom: 14,
-  },
-  avatarCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  avatarMiniWallet: {
-    position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.lavenderSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   greetingTextWrap: {
     flex: 1,
