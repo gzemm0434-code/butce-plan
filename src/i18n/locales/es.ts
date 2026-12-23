@@ -427,4 +427,9 @@ export const es: TranslationMap = {
   confirm_cancelBtn: 'Cancelar',
   onb4_pastHint: 'Como este día de cobro ya pasó este mes, solo se añadirá a Pendientes.',
   onb4_upcomingHint: 'Como este día de cobro aún no llega, se añadirá a este mes y al próximo en Pendientes.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Información legal',
+  legal_privacyPolicy: 'Política de privacidad',
+  legal_termsOfUse: 'Términos de uso',
 };

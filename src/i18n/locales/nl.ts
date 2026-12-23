@@ -427,4 +427,9 @@ export const nl: TranslationMap = {
   confirm_cancelBtn: 'Annuleren',
   onb4_pastHint: 'Omdat deze betaaldag al voorbij is, wordt alleen een openstaande transactie toegevoegd.',
   onb4_upcomingHint: 'Omdat deze betaaldag nog komt, wordt deze voor deze en volgende maand toegevoegd.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Juridisch',
+  legal_privacyPolicy: 'Privacybeleid',
+  legal_termsOfUse: 'Gebruiksvoorwaarden',
 };

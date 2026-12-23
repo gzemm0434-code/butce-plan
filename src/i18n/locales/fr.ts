@@ -427,4 +427,9 @@ export const fr: TranslationMap = {
   confirm_cancelBtn: 'Annuler',
   onb4_pastHint: 'Ce jour de paie étant passé, il sera ajouté uniquement aux opérations en attente.',
   onb4_upcomingHint: 'Ce jour de paie étant à venir, il sera ajouté à ce mois et au mois suivant en attente.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Mentions légales',
+  legal_privacyPolicy: 'Politique de confidentialité',
+  legal_termsOfUse: 'Conditions d’utilisation',
 };

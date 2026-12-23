@@ -427,4 +427,9 @@ export const de: TranslationMap = {
   confirm_cancelBtn: 'Abbrechen',
   onb4_pastHint: 'Da dieser Zahltag bereits vergangen ist, wird nur eine künftige ausstehende Buchung angelegt.',
   onb4_upcomingHint: 'Da dieser Zahltag noch bevorsteht, wird er für diesen Monat und als ausstehend angelegt.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Rechtliches',
+  legal_privacyPolicy: 'Datenschutzrichtlinie',
+  legal_termsOfUse: 'Nutzungsbedingungen',
 };

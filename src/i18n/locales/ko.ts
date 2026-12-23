@@ -427,4 +427,9 @@ export const ko: TranslationMap = {
   confirm_cancelBtn: '취소',
   onb4_pastHint: '이번 달 급여일이 지나 다음 달 예정 거래에만 추가됩니다.',
   onb4_upcomingHint: '이번 달 급여일이 남아 있어 이번 달과 다음 달 예정 거래에 모두 추가됩니다.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: '법적 고지',
+  legal_privacyPolicy: '개인정보 처리방침',
+  legal_termsOfUse: '이용약관',
 };

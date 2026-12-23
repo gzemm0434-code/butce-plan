@@ -427,4 +427,9 @@ export const en: TranslationMap = {
   confirm_cancelBtn: 'Cancel',
   onb4_pastHint: 'Since this payday already passed this month, it will only be added to upcoming Pending Transactions.',
   onb4_upcomingHint: 'Since this payday is still ahead this month, it will be added to both this month and next month’s Pending Transactions.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Legal',
+  legal_privacyPolicy: 'Privacy Policy',
+  legal_termsOfUse: 'Terms of Use',
 };

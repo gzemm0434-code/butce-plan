@@ -427,4 +427,9 @@ export const it: TranslationMap = {
   confirm_cancelBtn: 'Annulla',
   onb4_pastHint: 'Poiché il giorno dello stipendio è già passato, verrà aggiunto solo in In sospeso.',
   onb4_upcomingHint: 'Poiché deve ancora arrivare, verrà aggiunto sia a questo mese che al prossimo.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Informazioni legali',
+  legal_privacyPolicy: 'Informativa sulla privacy',
+  legal_termsOfUse: 'Termini di utilizzo',
 };

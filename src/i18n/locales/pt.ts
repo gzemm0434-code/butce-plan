@@ -427,4 +427,9 @@ export const pt: TranslationMap = {
   confirm_cancelBtn: 'Cancelar',
   onb4_pastHint: 'Como o dia do salário já passou este mês, será adicionado apenas a Pendentes.',
   onb4_upcomingHint: 'Como o dia do salário ainda vai chegar, será adicionado a este mês e ao próximo.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Informações legais',
+  legal_privacyPolicy: 'Política de Privacidade',
+  legal_termsOfUse: 'Termos de Utilização',
 };

@@ -427,4 +427,9 @@ export const sv: TranslationMap = {
   confirm_cancelBtn: 'Avbryt',
   onb4_pastHint: 'Eftersom lönedagen redan passerat denna månad läggs den bara till i Väntande.',
   onb4_upcomingHint: 'Eftersom lönedagen inte kommit än läggs den till för både denna och nästa månad.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Juridisk information',
+  legal_privacyPolicy: 'Integritetspolicy',
+  legal_termsOfUse: 'Användarvillkor',
 };

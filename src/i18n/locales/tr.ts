@@ -442,6 +442,11 @@ export const tr = {
   confirm_cancelBtn: 'İptal',
   onb4_pastHint: 'Bu ayın maaş günü geçtiği için kayıt sadece ileri tarihli Bekleyen İşlemler listesine eklenecek.',
   onb4_upcomingHint: 'Bu ayın maaş günü henüz gelmediği için kayıt hem bu aya hem de gelecek ayın Bekleyen İşlemler listesine eklenecek.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Yasal Bilgiler',
+  legal_privacyPolicy: 'Gizlilik Politikası',
+  legal_termsOfUse: 'Kullanım Şartları',
 };
 
 export type TranslationKey = keyof typeof tr;

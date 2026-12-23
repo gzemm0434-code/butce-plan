@@ -26,6 +26,7 @@ import {
   type LanguageCode,
 } from '../i18n';
 import { colors, shadow } from '../theme/colors';
+import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL, openExternalUrl } from '../utils/legal';
 
 interface Props {
   onOpenPaywall: () => void;
@@ -330,6 +331,35 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
             <Ionicons name="layers-outline" size={20} color={colors.income} />
             <Text style={styles.sampleRowText}>{t('settings_loadSampleTitle')}</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Card 4: Legal */}
+        <View style={[styles.card, shadow.card]}>
+          <Text style={styles.cardHeading}>{t('legal_sectionTitle')}</Text>
+
+          <View style={styles.cardDivider} />
+
+          <TouchableOpacity
+            style={styles.sampleRow}
+            activeOpacity={0.75}
+            onPress={() => void openExternalUrl(PRIVACY_POLICY_URL)}
+          >
+            <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />
+            <Text style={styles.sampleRowText}>{t('legal_privacyPolicy')}</Text>
+            <Ionicons name="open-outline" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <View style={styles.cardDivider} />
+
+          <TouchableOpacity
+            style={styles.sampleRow}
+            activeOpacity={0.75}
+            onPress={() => void openExternalUrl(TERMS_OF_USE_URL)}
+          >
+            <Ionicons name="document-text-outline" size={20} color={colors.primary} />
+            <Text style={styles.sampleRowText}>{t('legal_termsOfUse')}</Text>
+            <Ionicons name="open-outline" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
 

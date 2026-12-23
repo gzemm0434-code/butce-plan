@@ -15,6 +15,7 @@ import { useFinance } from '../context/FinanceContext';
 import { getPaywallPrices, useI18n } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { ProPlan } from '../types/finance';
+import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL, openExternalUrl } from '../utils/legal';
 
 interface Props {
   onClose: () => void;
@@ -115,6 +116,22 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
           </TouchableOpacity>
 
           <Text style={styles.noteText}>{t('paywall_note')}</Text>
+
+          <View style={styles.legalRow}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => void openExternalUrl(PRIVACY_POLICY_URL)}
+            >
+              <Text style={styles.legalLinkText}>{t('legal_privacyPolicy')}</Text>
+            </TouchableOpacity>
+            <Text style={styles.legalDot}>•</Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => void openExternalUrl(TERMS_OF_USE_URL)}
+            >
+              <Text style={styles.legalLinkText}>{t('legal_termsOfUse')}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
 
@@ -391,5 +408,23 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.textMuted,
     marginTop: 2,
+  },
+  legalRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 4,
+  },
+  legalLinkText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primaryDark,
+    textDecorationLine: 'underline',
+  },
+  legalDot: {
+    fontSize: 12,
+    color: colors.textMuted,
   },
 });

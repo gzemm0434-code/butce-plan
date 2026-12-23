@@ -427,4 +427,9 @@ export const ja: TranslationMap = {
   confirm_cancelBtn: 'キャンセル',
   onb4_pastHint: '今月の給料日は過ぎているため、次回の予定の取引にのみ追加されます。',
   onb4_upcomingHint: '今月の給料日はまだ来ていないため、今月と来月の予定に追加されます。',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: '法的情報',
+  legal_privacyPolicy: 'プライバシーポリシー',
+  legal_termsOfUse: '利用規約',
 };

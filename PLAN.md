@@ -67,7 +67,7 @@
 | **Başlayalım** | Profili kaydeder, `buildPaymentDayTransactions` kuralına göre başlangıç maaş kayıtlarını (mevcut veri yoksa) oluşturur ve Paywall ekranını açar. |
 
 ### 3.5. Pro Abonelik / Paywall Ekranı
-`AppLogo` rozetli mor üst alan, 3 avantaj maddesi, Haftalık/Aylık/Yıllık plan kartları ve marka uyumlu `ConfirmSheetModal` onay kartı içerir.
+`AppLogo` rozetli mor üst alan, 3 avantaj maddesi, Haftalık/Aylık/Yıllık plan kartları, marka uyumlu `ConfirmSheetModal` onay kartı ve en altta tıklanabilir **Gizlilik Politikası** (`https://sites.google.com/view/mobilcuzdanim/home-page`) ile **Kullanım Şartları** (Apple Standard EULA: `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) bağlantılarını içerir.
 
 ### 3.6. Ana Sayfa (Bütçe Özeti)
 | Buton / Öğe | Tıklanınca Ne Olur? |
@@ -107,6 +107,7 @@
 ### 3.11. Ayarlar & Profil Ekranı
 - Profil avatarı olarak **`AppLogo`** gösterilir.
 - Tüm onay ve bilgi pencereleri (`Örnek Verileri Yükle`, `Verileri sıfırla`, `Çıkış Yap`) marka temalı **`ConfirmSheetModal`** ile açılır.
+- **Yasal Bilgiler** kartında **Gizlilik Politikası** (`https://sites.google.com/view/mobilcuzdanim/home-page`) ve **Kullanım Şartları** (Apple Standard EULA: `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) dış bağlantıları yer alır.
 - **13 dil** (Türkçe + 12 Tier 1 ülke dili) ve **12 para birimi** desteklenir.
 
 ---

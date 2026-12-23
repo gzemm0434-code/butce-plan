@@ -427,4 +427,9 @@ export const nb: TranslationMap = {
   confirm_cancelBtn: 'Avbryt',
   onb4_pastHint: 'Siden lønningsdagen har passert denne måneden, legges den bare i Ventende.',
   onb4_upcomingHint: 'Siden lønningsdagen ikke har kommet ennå, legges den til for både denne og neste måned.',
+
+  // Legal links (Privacy Policy & Apple Standard EULA)
+  legal_sectionTitle: 'Juridisk',
+  legal_privacyPolicy: 'Personvernerklæring',
+  legal_termsOfUse: 'Vilkår for bruk',
 };
