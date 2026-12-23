@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.gizemm04.butceplan",
+      "bundleIdentifier": "com.mobilcuzdanim.app",
       "buildNumber": "1",
       "config": {
         "usesNonExemptEncryption": false
@@ -27,7 +27,7 @@
       }
     },
     "android": {
-      "package": "com.gizemm04.butceplan",
+      "package": "com.mobilcuzdanim.app",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

@@ -5,7 +5,7 @@
 **Mobil Cuzdanim**, Expo (React Native + TypeScript) ile geliştirilmiş, **Android ve iOS** uyumlu, modern mor/beyaz arayüzlü bir kişisel bütçe, gelir-gider ve borç/taksit takip uygulamasıdır.
 
 - **Marka & Logo:** `Mobil Cuzdanim` (özel mor `m` + pembe noktalı ikon ve uygulama içi `AppLogo` bileşeni)
-- **Paket / Bundle ID:** `com.gizemm04.butceplan` (`slug`: `morbutce`, `owner`: `gizemm04`)
+- **Paket / Bundle ID:** `com.mobilcuzdanim.app` (`slug`: `morbutce`, `owner`: `gizemm04`)
 - **Teknoloji Yığını:** Expo SDK 54, React Native 0.81, React 19, TypeScript 5.9, `expo-font`, `expo-system-ui`, `expo-linear-gradient`, `react-native-safe-area-context`, `@react-native-async-storage/async-storage`, `react-native-svg`, `@expo/vector-icons`
 - **Tasarım Dili:** Mor gradyan (`#8970C2` → `#522C8F`), yumuşak lavanta vurgular (`#F1ECF9`), beyaz kart yüzeyleri (`#FFFFFF`), gelir için yeşil (`#22A06B`), gider için mercan kırmızısı (`#DF5065`).
 - **Onay & Soru Kartları (`ConfirmSheetModal`):** Sistem `Alert.alert` pencereleri yerine tüm uygulamada marka renkleriyle uyumlu lavanta (`#F3EFFA`, `borderRadius: 28`, `#E5DCF4` çerçeve) merkezli onay ve uyarı kartı kullanılır (`#E3DCEB` İptal + `#6D52A5` Ana Aksiyon).
@@ -123,7 +123,7 @@
 ---
 
 ## 5. Derleme, Kalite Kontrol ve iOS Yayına Hazırlık
-- **`app.json`:** `name`: `"Mobil Cuzdanim"`, `slug`: `"morbutce"`, `owner`: `"gizemm04"`, `extra.eas.projectId`: `"e208e2c0-84ec-44b4-ac8c-2de669804b2c"`, `android.package`: `"com.gizemm04.butceplan"`, `ios.bundleIdentifier`: `"com.gizemm04.butceplan"`, `ios.buildNumber`: `"1"`, `ios.config.usesNonExemptEncryption`: `false`, `ios.infoPlist.ITSAppUsesNonExemptEncryption`: `false`, `ios.infoPlist.CFBundleDisplayName`: `"Mobil Cuzdanim"`.
+- **`app.json`:** `name`: `"Mobil Cuzdanim"`, `slug`: `"morbutce"`, `owner`: `"gizemm04"`, `extra.eas.projectId`: `"e208e2c0-84ec-44b4-ac8c-2de669804b2c"`, `android.package`: `"com.mobilcuzdanim.app"`, `ios.bundleIdentifier`: `"com.mobilcuzdanim.app"`, `ios.buildNumber`: `"1"`, `ios.config.usesNonExemptEncryption`: `false`, `ios.infoPlist.ITSAppUsesNonExemptEncryption`: `false`, `ios.infoPlist.CFBundleDisplayName`: `"Mobil Cuzdanim"`.
 - **İkon & Görseller:** `assets/icon.png` (1024×1024 opak RGB), `assets/logo.png`, `assets/splash-icon.png`, `assets/adaptive-icon.png`, `assets/favicon.png`.
 - **`eas.json`:** `package.json` ile aynı ana klasörde; `development`, `preview` ve `production` profillerinin **tamamında** `"android": { "buildType": "apk" }` tanımlıdır.
 - **Doğrulama:** `npx expo-doctor` (18/18), `npx tsc --noEmit`, `node scripts/verify-i18n.mjs` (13 dil × 404 anahtar, sıfır `Alert.alert`, ödeme günü mantık testi), `npx expo export --platform ios`.
