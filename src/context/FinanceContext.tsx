@@ -21,7 +21,7 @@ import {
   getMonthlyInstallment,
 } from '../utils/finance';
 
-const STORAGE_STATE_KEY = '@butceplan_state_v1';
+const STORAGE_STATE_KEY = '@mobilcuzdanim_state_v1';
 
 const defaultProfile: UserProfile = {
   fullName: '',

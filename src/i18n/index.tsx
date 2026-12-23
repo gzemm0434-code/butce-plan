@@ -17,7 +17,7 @@ import type { CurrencyCode, CurrencyMeta, LanguageCode, LanguageMeta, Translatio
 
 export type { CurrencyCode, CurrencyMeta, LanguageCode, LanguageMeta, TranslationKey, TranslationParams };
 
-const STORAGE_LANG_KEY = '@butceplan_lang';
+const STORAGE_LANG_KEY = '@mobilcuzdanim_lang';
 
 export const LOCALES: Record<LanguageCode, TranslationMap> = {
   tr,
