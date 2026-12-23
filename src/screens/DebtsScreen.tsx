@@ -21,7 +21,8 @@ import { useI18n, type TranslationKey } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { Debt, DebtCategory, DebtSort, DebtStatus } from '../types/finance';
 import {
-  FREE_LIMIT_TOTAL_DEBTS,
+  FREE_LIMIT_ACTIVE_DEBTS,
+  FREE_LIMIT_PENDING_DEBTS,
   buildInstallmentSchedule,
   computeBudgetSummary,
   daysUntilDue,
@@ -231,7 +232,11 @@ export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt, onOpenPaywall }) =
     sortOptions.find((o) => o.value === s)?.label ?? t('debts_sortDueSoon');
 
   const handleOpenAddDebt = () => {
-    if (!profile.isPro && debts.length >= FREE_LIMIT_TOTAL_DEBTS) {
+    if (
+      !profile.isPro &&
+      activeList.length >= FREE_LIMIT_ACTIVE_DEBTS &&
+      pendingList.length >= FREE_LIMIT_PENDING_DEBTS
+    ) {
       setConfirmSheet({
         title: t('limit_title'),
         message: t('limit_debtMsg'),
@@ -317,7 +322,22 @@ export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt, onOpenPaywall }) =
         {
           label: t('debts_activateBtn'),
           variant: 'primary',
-          onPress: () => activatePendingDebt(debt.id),
+          onPress: () => {
+            if (!profile.isPro && activeList.length >= FREE_LIMIT_ACTIVE_DEBTS) {
+              setTimeout(() => {
+                setConfirmSheet({
+                  title: t('limit_title'),
+                  message: t('limit_activeDebtMsg'),
+                  actions: [
+                    { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
+                    { label: t('limit_upgradeBtn'), variant: 'primary', onPress: onOpenPaywall },
+                  ],
+                });
+              }, 160);
+              return;
+            }
+            activatePendingDebt(debt.id);
+          },
         },
         {
           label: t('debts_planBtn'),

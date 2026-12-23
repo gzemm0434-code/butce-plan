@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -27,8 +27,34 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
   const { profile, activatePro } = useFinance();
   const [selectedPlan, setSelectedPlan] = useState<ProPlan>(profile.proPlan ?? 'yearly');
   const [activatedModal, setActivatedModal] = useState(false);
+  const [liveTryPerUnit, setLiveTryPerUnit] = useState<number | undefined>(undefined);
 
-  const prices = useMemo(() => getPaywallPrices(profile.currency), [profile.currency]);
+  useEffect(() => {
+    setLiveTryPerUnit(undefined);
+    if (profile.currency === 'TRY') return;
+
+    const controller = new AbortController();
+    fetch(`https://api.frankfurter.app/latest?from=TRY&to=${profile.currency}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { rates?: Record<string, number> } | null) => {
+        const foreignPerTry = data?.rates?.[profile.currency];
+        if (typeof foreignPerTry === 'number' && Number.isFinite(foreignPerTry) && foreignPerTry > 0) {
+          setLiveTryPerUnit(1 / foreignPerTry);
+        }
+      })
+      .catch(() => {
+        // Keep offline fallback rate
+      });
+
+    return () => controller.abort();
+  }, [profile.currency]);
+
+  const prices = useMemo(
+    () => getPaywallPrices(profile.currency, liveTryPerUnit),
+    [profile.currency, liveTryPerUnit]
+  );
 
   const handleSubscribe = () => {
     activatePro(selectedPlan);

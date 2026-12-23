@@ -2,9 +2,8 @@ import type { CurrencyCode, LanguageCode, TranslationKey } from '../i18n';
 import { translate } from '../i18n';
 import type { Debt, DebtStatus, Transaction, TransactionCategory, TransactionType } from '../types/finance';
 
-export const FREE_LIMIT_RECENT_TRANSACTIONS = 3;
-export const FREE_LIMIT_PENDING_TRANSACTIONS = 1;
-export const FREE_LIMIT_TOTAL_DEBTS = 2;
+export const FREE_LIMIT_ACTIVE_DEBTS = 1;
+export const FREE_LIMIT_PENDING_DEBTS = 1;
 
 export const EXPENSE_CATEGORIES: TransactionCategory[] = [
   'rent',

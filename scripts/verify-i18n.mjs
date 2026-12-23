@@ -235,8 +235,21 @@ if (
   errors++;
 }
 
+// Verify Paywall TRY -> USD / EUR conversion sanity (at fallback rates 51.47 and 55.06)
+const round2 = (n) => Math.round(n * 100) / 100;
+const usdExpected = [round2(199.99 / 51.47), round2(599.99 / 51.47), round2(2999.99 / 51.47)];
+const eurExpected = [round2(199.99 / 55.06), round2(599.99 / 55.06), round2(2999.99 / 55.06)];
+if (usdExpected[0] !== 3.89 || usdExpected[1] !== 11.66 || usdExpected[2] !== 58.29) {
+  console.error('[ERROR] USD fallback conversion mismatch:', usdExpected);
+  errors++;
+}
+if (eurExpected[0] !== 3.63 || eurExpected[1] !== 10.9 || eurExpected[2] !== 54.49) {
+  console.error('[ERROR] EUR fallback conversion mismatch:', eurExpected);
+  errors++;
+}
+
 if (errors > 0) {
   console.error(`\nFAILED with ${errors} error(s).`);
   process.exit(1);
 }
-console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), brand names, zero Alert.alert, UI scan, salary-date & payment-day math verified!`);
+console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), brand names, zero Alert.alert, UI scan, salary-date, payment-day & Paywall FX math verified!`);

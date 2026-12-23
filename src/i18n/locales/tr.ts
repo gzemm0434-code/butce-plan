@@ -422,9 +422,8 @@ export const tr = {
   proLock_calendarTitle: 'Aylık Takvim Geçişi',
   proLock_calendarDesc: 'Diğer ayların ödeme takvimini incelemek için Pro plana geçin.',
   limit_title: 'Ücretsiz Plan Limiti',
-  limit_recentMsg: 'Ücretsiz planda en fazla 3 adet son harcama/işlem ekleyebilirsiniz. Sınırsız kayıt için Pro plana geçin.',
-  limit_pendingMsg: 'Ücretsiz planda en fazla 1 adet bekleyen işlem ekleyebilirsiniz. Sınırsız kayıt için Pro plana geçin.',
-  limit_debtMsg: 'Ücretsiz planda toplam en fazla 2 adet borç (güncel + bekleyen) ekleyebilirsiniz. Sınırsız takip için Pro plana geçin.',
+  limit_pendingMsg: 'Bekleyen (ileri tarihli) işlem eklemek Pro özelliğidir. İleri tarihli işlemler oluşturmak için Pro plana geçin.',
+  limit_debtMsg: 'Ücretsiz planda en fazla 1 güncel borç ve 1 bekleyen borç ekleyebilirsiniz. Ekstra borç eklemek için Pro plana geçin.',
   limit_upgradeBtn: 'Pro\'ya Geç',
   sample_badge: 'ÖRNEK',
   sample_cardBadge: 'ÖRNEK KART',
@@ -447,6 +446,9 @@ export const tr = {
   legal_sectionTitle: 'Yasal Bilgiler',
   legal_privacyPolicy: 'Gizlilik Politikası',
   legal_termsOfUse: 'Kullanım Şartları',
+  proLock_monthlyChartDesc: '6 aylık gelir-gider özet grafiğini görüntülemek için Pro plana geçin.',
+  limit_activeDebtMsg: 'Ücretsiz planda en fazla 1 adet güncel borç ekleyebilirsiniz. Ekstra borç eklemek için Pro plana geçin.',
+  limit_pendingDebtMsg: 'Ücretsiz planda en fazla 1 adet bekleyen borç ekleyebilirsiniz. Ekstra borç eklemek için Pro plana geçin.',
 };
 
 export type TranslationKey = keyof typeof tr;

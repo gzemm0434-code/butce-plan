@@ -26,9 +26,10 @@
 ### 2.2. Ücretsiz (Free) ve Ücretli (Pro) Sınırları
 | Alan | Ücretsiz (Free) | Pro |
 |---|---|---|
-| **Son Harcamalar / İşlemler** | En fazla **3** kayıt | Sınırsız |
-| **Bekleyen İşlemler** | En fazla **1** kayıt | Sınırsız |
-| **Borçlar (Güncel + Bekleyen toplam)** | En fazla **2** kayıt | Sınırsız |
+| **Son Harcamalar / İşlemler** | **Sınırsız** | Sınırsız |
+| **Bekleyen (İleri Tarihli) İşlem Ekleme** | Kilitli (`PRO` → Paywall) | Açık |
+| **Borçlar (Güncel + Bekleyen)** | En fazla **1 güncel + 1 bekleyen** borç | Sınırsız |
+| **Aylık Özet (6 Aylık Çizgi Grafik)** | Kilitli (`PRO` rozeti → Paywall) | Açık |
 | **Gider Kategori Dağılımı Grafiği & Kırılımı** | Kilitli (`PRO` rozeti → Paywall) | Açık |
 | **Aylık Ödeme Takvimi `<` / `>` Ay Geçişi** | Kilitli (`PRO` rozeti → Paywall) | Açık |
 
@@ -67,7 +68,7 @@
 | **Başlayalım** | Profili kaydeder, `buildPaymentDayTransactions` kuralına göre başlangıç maaş kayıtlarını (mevcut veri yoksa) oluşturur ve Paywall ekranını açar. |
 
 ### 3.5. Pro Abonelik / Paywall Ekranı
-`AppLogo` rozetli mor üst alan, 3 avantaj maddesi, Haftalık/Aylık/Yıllık plan kartları, marka uyumlu `ConfirmSheetModal` onay kartı ve en altta tıklanabilir **Gizlilik Politikası** (`https://sites.google.com/view/mobilcuzdanim/home-page`) ile **Kullanım Şartları** (Apple Standard EULA: `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) bağlantılarını içerir.
+`AppLogo` rozetli mor üst alan, 3 avantaj maddesi, Haftalık/Aylık/Yıllık plan kartları (`₺199,99` / `₺599,99` / `₺2.999,99` baz alınarak **USD**, **EUR** ve diğer para birimlerine güncel döviz kuru ile çevrilir; çevrimdışı durumda güncel yedek kurlar kullanılır), marka uyumlu `ConfirmSheetModal` onay kartı ve en altta tıklanabilir **Gizlilik Politikası** (`https://sites.google.com/view/mobilcuzdanim/home-page`) ile **Kullanım Şartları** (Apple Standard EULA: `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) bağlantılarını içerir.
 
 ### 3.6. Ana Sayfa (Bütçe Özeti)
 | Buton / Öğe | Tıklanınca Ne Olur? |
@@ -81,22 +82,22 @@
 ### 3.7. Harcama Ekle Seçim, Gider Ekle & Gelir Ekle Ekranları
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
-| **Ödeme Günü (1-31) Anahtarı** | Açıldığında tarih takvimi yerine 1–31 gün girişini gösterir ve canlı olarak "sadece bekleyen" / "hem son hem bekleyen" bilgisini verir. |
-| **Tarih Seçin Kutusu** | Takvim modalını açar (gelecek tarih otomatik `Bekleyen` olur). |
-| **Kaydet** | Ücretsiz sürüm limitlerini (`3` son işlem / `1` bekleyen işlem) kontrol eder; limit aşılırsa `ConfirmSheetModal` ile Pro'ya yükseltme önerir. Mevcut verileri silmeden yeni kaydı ekler. |
+| **Son Harcama / Güncel İşlem Kaydetme** | **Sınırsızdır**; ücretsiz kullanıcılar dilediği kadar geçmiş/bugün tarihli işlem ekleyebilir. |
+| **Ödeme Günü (1-31) Anahtarı (`PRO`)** | Açıldığında tarih takvimi yerine 1–31 gün girişini gösterir; ileri tarihli bekleyen işlem oluşturduğu için **Pro özelliğidir**. |
+| **Tarih Seçin Kutusu** | Takvim modalını açar. Gelecek tarih seçilirse (`pending: true`) **Pro özelliğidir**; ücretsiz kullanıcıda `ConfirmSheetModal` ile Pro'ya geçiş önerir. |
 
 ### 3.8. Tüm İşlemler & İşlem Detayı Ekranları
 - Tür filtreleri (`Tümü` / `Gelir` / `Gider`), takvimle güne göre filtreleme, bekleyen işlemi `Şimdi Onayla` ve marka temalı `ConfirmSheetModal` ile silme onayı içerir.
 
 ### 3.9. İstatistikler Ekranı
-- KPI kartları ve 6 aylık **Aylık Özet** çizgi grafiği herkese açıktır.
-- **Gider Kategori Dağılımı** halka grafiği ve detaylı kategori kırılım listesi **Pro üyelere özeldir**; ücretsiz kullanıcılar kilitli `PRO` kartına dokunarak Paywall ekranını açar.
+- KPI kartları (`Toplam Gelir`, `Toplam Gider`) herkese açıktır.
+- **Aylık Özet** (6 aylık çift çizgi grafiği), **Gider Kategori Dağılımı** halka grafiği ve detaylı kategori kırılım listesi **Pro üyelere özeldir**; ücretsiz kullanıcılar kilitli `PRO` kartına dokunarak Paywall ekranını açar.
 
 ### 3.10. Borç & Taksit Takibi + Yeni Borç & Taksit Ekle
 | Buton / Öğe | Tıklanınca Ne Olur? |
 |---|---|
 | **Üst Başlık (`AppLogo` + `Mobil Cuzdanim`)** | Sağda canlı kalan bütçe hapını gösterir. |
-| **Borç Ekle** | Ücretsiz sürümde toplam `2` borç (güncel + bekleyen) limitini kontrol eder; aşılırsa `ConfirmSheetModal` ile Paywall önerir. |
+| **Borç Ekle** | Ücretsiz sürümde en fazla **1 güncel borç ve 1 bekleyen borç** eklenebilir; her iki kota da doluysa `ConfirmSheetModal` ile Paywall önerir. |
 | **Bekleyen Borç Toggle (Yeni Borç)** | Açık olduğunda **Başlangıç Tarihi** seçme alanı **gizlenir**; kayıt sırasında gelecek tarih otomatik hesaplanır. |
 | **Tek Tıkla Geri Al (`↩`)** | Onay modalı çıkarmadan son ödenen taksiti **anında** geri alır. |
 | **Tamamlanan Borç Durumu** | Tüm taksitler ödendiğinde yeşil **`Tamamlandı`** rozeti gösterilir; `+ 1 Taksit Öde` ve `↩` gizlenir, **yalnızca `Plan` (salt okunur) ve `Sil` aktif kalır**. |

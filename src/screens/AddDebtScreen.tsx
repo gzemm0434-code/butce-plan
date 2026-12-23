@@ -20,7 +20,7 @@ import { getCurrencyMeta, useI18n } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { DebtCategory } from '../types/finance';
 import { POPULAR_BANKS } from '../utils/banks';
-import { FREE_LIMIT_TOTAL_DEBTS, isFutureDate } from '../utils/finance';
+import { FREE_LIMIT_ACTIVE_DEBTS, FREE_LIMIT_PENDING_DEBTS, isFutureDate } from '../utils/finance';
 
 interface Props {
   onClose: () => void;
@@ -74,13 +74,18 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
   const [dueDayText, setDueDayText] = useState('');
   const [paidText, setPaidText] = useState('');
 
-  // Pending / start date
-  const [isPending, setIsPending] = useState(false);
+  // Pending / start date (default to pending if Free active slot is full and pending slot is open)
+  const [isPending, setIsPending] = useState(
+    () =>
+      !profile.isPro &&
+      debts.filter((d) => !d.pending).length >= FREE_LIMIT_ACTIVE_DEBTS &&
+      debts.filter((d) => d.pending).length < FREE_LIMIT_PENDING_DEBTS
+  );
   const [startDate, setStartDate] = useState<Date>(new Date());
   const [calendarVisible, setCalendarVisible] = useState(false);
 
   const [error, setError] = useState('');
-  const [limitModalVisible, setLimitModalVisible] = useState(false);
+  const [limitMessage, setLimitMessage] = useState<string | null>(null);
 
   const parsedTotal = useMemo(() => {
     const cleaned = totalText.replace(/[^0-9.,]/g, '').replace(',', '.');
@@ -122,9 +127,18 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
   const handleSave = () => {
     setError('');
 
-    if (!profile.isPro && debts.length >= FREE_LIMIT_TOTAL_DEBTS) {
-      setLimitModalVisible(true);
-      return;
+    const effectivePending = isPending || isFutureDate(startDate);
+    if (!profile.isPro) {
+      const activeCount = debts.filter((d) => !d.pending).length;
+      const pendingCount = debts.filter((d) => d.pending).length;
+      if (!effectivePending && activeCount >= FREE_LIMIT_ACTIVE_DEBTS) {
+        setLimitMessage(t('limit_activeDebtMsg'));
+        return;
+      }
+      if (effectivePending && pendingCount >= FREE_LIMIT_PENDING_DEBTS) {
+        setLimitMessage(t('limit_pendingDebtMsg'));
+        return;
+      }
     }
 
     let finalName = '';
@@ -173,8 +187,6 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
 
     // When "Bekleyen borc olarak ekle" toggle is ON, startDate input is hidden
     // and FinanceContext automatically computes a future startDate from dueDay.
-    const effectivePending = isPending || isFutureDate(startDate);
-
     addDebt({
       name: finalName,
       bankName: finalBankName,
@@ -502,10 +514,10 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
       />
 
       <ConfirmSheetModal
-        visible={limitModalVisible}
+        visible={Boolean(limitMessage)}
         title={t('limit_title')}
-        message={t('limit_debtMsg')}
-        onClose={() => setLimitModalVisible(false)}
+        message={limitMessage ?? ''}
+        onClose={() => setLimitMessage(null)}
         actions={[
           { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
           { label: t('limit_upgradeBtn'), variant: 'primary', onPress: onOpenPaywall },

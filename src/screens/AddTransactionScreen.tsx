@@ -22,8 +22,6 @@ import { colors, shadow } from '../theme/colors';
 import type { TransactionCategory } from '../types/finance';
 import {
   EXPENSE_CATEGORIES,
-  FREE_LIMIT_PENDING_TRANSACTIONS,
-  FREE_LIMIT_RECENT_TRANSACTIONS,
   INCOME_CATEGORIES,
   buildPaymentDayTransactions,
   getCategoryLabelKey,
@@ -46,7 +44,7 @@ export const AddTransactionScreen: React.FC<Props> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { t, formatDate } = useI18n();
-  const { profile, transactions, addTransaction, addTransactions } = useFinance();
+  const { profile, addTransaction, addTransactions } = useFinance();
 
   const isExpense = mode === 'expense';
   const categories = isExpense ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
@@ -88,10 +86,15 @@ export const AddTransactionScreen: React.FC<Props> = ({
     }
 
     const title = t(getCategoryLabelKey(selectedCategory));
-    const recentCount = transactions.filter((tx) => !tx.pending).length;
-    const pendingCount = transactions.filter((tx) => tx.pending).length;
 
     if (usePaymentDay) {
+      if (!profile.isPro) {
+        setLimitModal({
+          title: t('proLock_title'),
+          message: t('limit_pendingMsg'),
+        });
+        return;
+      }
       if (!isPaymentDayValid) {
         setError(t('onb4_errorInvalidDay'));
         return;
@@ -104,25 +107,6 @@ export const AddTransactionScreen: React.FC<Props> = ({
         paymentDay: parsedPaymentDay,
         note: description.trim() || undefined,
       });
-      const addingRecent = generated.filter((tx) => !tx.pending).length;
-      const addingPending = generated.filter((tx) => tx.pending).length;
-
-      if (!profile.isPro) {
-        if (addingRecent > 0 && recentCount + addingRecent > FREE_LIMIT_RECENT_TRANSACTIONS) {
-          setLimitModal({
-            title: t('limit_title'),
-            message: t('limit_recentMsg'),
-          });
-          return;
-        }
-        if (addingPending > 0 && pendingCount + addingPending > FREE_LIMIT_PENDING_TRANSACTIONS) {
-          setLimitModal({
-            title: t('limit_title'),
-            message: t('limit_pendingMsg'),
-          });
-          return;
-        }
-      }
 
       addTransactions(generated);
       onSaved();
@@ -132,21 +116,13 @@ export const AddTransactionScreen: React.FC<Props> = ({
     const finalDate = selectedDate ?? new Date();
     const pending = isFutureDate(finalDate);
 
-    if (!profile.isPro) {
-      if (!pending && recentCount >= FREE_LIMIT_RECENT_TRANSACTIONS) {
-        setLimitModal({
-          title: t('limit_title'),
-          message: t('limit_recentMsg'),
-        });
-        return;
-      }
-      if (pending && pendingCount >= FREE_LIMIT_PENDING_TRANSACTIONS) {
-        setLimitModal({
-          title: t('limit_title'),
-          message: t('limit_pendingMsg'),
-        });
-        return;
-      }
+    // Recent (non-pending) transactions are unlimited; only pending/future-dated entries require Pro.
+    if (pending && !profile.isPro) {
+      setLimitModal({
+        title: t('proLock_title'),
+        message: t('limit_pendingMsg'),
+      });
+      return;
     }
 
     addTransaction({
@@ -244,9 +220,17 @@ export const AddTransactionScreen: React.FC<Props> = ({
 
             {/* Payment Day Mode Toggle */}
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel} numberOfLines={2}>
-                {t('form_usePaymentDayToggle')}
-              </Text>
+              <View style={styles.switchLabelWrap}>
+                <Text style={styles.switchLabel} numberOfLines={2}>
+                  {t('form_usePaymentDayToggle')}
+                </Text>
+                {!profile.isPro && (
+                  <View style={styles.proMiniBadge}>
+                    <Ionicons name="lock-closed" size={10} color={colors.white} />
+                    <Text style={styles.proMiniText}>PRO</Text>
+                  </View>
+                )}
+              </View>
               <Switch
                 value={usePaymentDay}
                 onValueChange={(v) => {
@@ -289,6 +273,12 @@ export const AddTransactionScreen: React.FC<Props> = ({
                         ? t('form_paymentDayPastHint')
                         : t('form_paymentDayUpcomingHint')}
                     </Text>
+                    {!profile.isPro && (
+                      <View style={styles.proMiniBadge}>
+                        <Ionicons name="lock-closed" size={10} color={colors.white} />
+                        <Text style={styles.proMiniText}>PRO</Text>
+                      </View>
+                    )}
                   </View>
                 )}
               </>
@@ -316,6 +306,12 @@ export const AddTransactionScreen: React.FC<Props> = ({
                   <View style={styles.pendingNote}>
                     <Ionicons name="time-outline" size={15} color={colors.primary} />
                     <Text style={styles.pendingNoteText}>{t('form_futurePendingNote')}</Text>
+                    {!profile.isPro && (
+                      <View style={styles.proMiniBadge}>
+                        <Ionicons name="lock-closed" size={10} color={colors.white} />
+                        <Text style={styles.proMiniText}>PRO</Text>
+                      </View>
+                    )}
                   </View>
                 )}
               </>
@@ -498,11 +494,34 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 4,
   },
-  switchLabel: {
+  switchLabelWrap: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  switchLabel: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: '700',
     color: colors.textPrimary,
+  },
+  proMiniBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 8,
+    flexShrink: 0,
+  },
+  proMiniText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: colors.white,
+    letterSpacing: 0.4,
   },
   paymentDayInput: {
     backgroundColor: colors.background,

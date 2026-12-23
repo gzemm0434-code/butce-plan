@@ -186,25 +186,51 @@ export const StatsScreen: React.FC<Props> = ({ onBack, onOpenDebts, onOpenPaywal
           </View>
         </View>
 
-        {/* Monthly Summary Line Chart */}
+        {/* Monthly Summary Line Chart (Pro-only) */}
         <View style={[styles.card, shadow.card]}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
               <Ionicons name="trending-up-outline" size={20} color={colors.primaryDark} />
-              <Text style={styles.cardTitle}>{t('stats_monthlySummary')}</Text>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                {t('stats_monthlySummary')}
+              </Text>
             </View>
-            <View style={styles.legendInline}>
-              <View style={styles.legendDotRow}>
-                <View style={[styles.tinyDot, { backgroundColor: colors.primaryDark }]} />
-                <Text style={styles.tinyLegendText}>{t('txModal_typeIncome')}</Text>
+            {profile.isPro ? (
+              <View style={styles.legendInline}>
+                <View style={styles.legendDotRow}>
+                  <View style={[styles.tinyDot, { backgroundColor: colors.primaryDark }]} />
+                  <Text style={styles.tinyLegendText}>{t('txModal_typeIncome')}</Text>
+                </View>
+                <View style={styles.legendDotRow}>
+                  <View style={[styles.tinyDot, { backgroundColor: '#9B86DC' }]} />
+                  <Text style={styles.tinyLegendText}>{t('txModal_typeExpense')}</Text>
+                </View>
               </View>
-              <View style={styles.legendDotRow}>
-                <View style={[styles.tinyDot, { backgroundColor: '#9B86DC' }]} />
-                <Text style={styles.tinyLegendText}>{t('txModal_typeExpense')}</Text>
+            ) : (
+              <View style={styles.proBadgePill}>
+                <Ionicons name="lock-closed" size={11} color={colors.white} />
+                <Text style={styles.proBadgeText}>PRO</Text>
               </View>
-            </View>
+            )}
           </View>
-          <MonthlyLineChart data={monthlySeries} height={190} />
+          {profile.isPro ? (
+            <MonthlyLineChart data={monthlySeries} height={190} />
+          ) : (
+            <TouchableOpacity
+              style={styles.proLockCard}
+              activeOpacity={0.85}
+              onPress={onOpenPaywall}
+            >
+              <View style={styles.proLockIconWrap}>
+                <Ionicons name="lock-closed" size={24} color={colors.primary} />
+              </View>
+              <Text style={styles.proLockTitle}>{t('proLock_title')}</Text>
+              <Text style={styles.proLockDesc}>{t('proLock_monthlyChartDesc')}</Text>
+              <View style={styles.proLockBtn}>
+                <Text style={styles.proLockBtnText}>{t('proLock_upgradeBtn')}</Text>
+              </View>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Side-by-Side Expense Category Donut Card (Pro-only) */}

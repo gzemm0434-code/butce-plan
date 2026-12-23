@@ -343,24 +343,48 @@ export function formatMonthYear(year: number, monthIndex: number, lang: Language
   return `${monthName} ${year}`;
 }
 
-export function getPaywallPrices(currency: CurrencyCode) {
-  switch (currency) {
-    case 'TRY':
-      return { weekly: 199.99, monthly: 599.99, yearly: 2999.99 };
-    case 'JPY':
-      return { weekly: 600, monthly: 1800, yearly: 9000 };
-    case 'KRW':
-      return { weekly: 5900, monthly: 17900, yearly: 89000 };
-    case 'SEK':
-    case 'NOK':
-      return { weekly: 49, monthly: 149, yearly: 749 };
-    case 'DKK':
-      return { weekly: 35, monthly: 99, yearly: 499 };
-    case 'CHF':
-      return { weekly: 4.9, monthly: 12.9, yearly: 64.9 };
-    default:
-      return { weekly: 4.99, monthly: 12.99, yearly: 64.99 };
+export const PAYWALL_TRY_PRICES = {
+  weekly: 199.99,
+  monthly: 599.99,
+  yearly: 2999.99,
+} as const;
+
+// TRY per 1 unit of foreign currency (mid-market / TCMB fallback rates)
+export const FALLBACK_TRY_RATES: Record<CurrencyCode, number> = {
+  TRY: 1,
+  USD: 51.47,
+  EUR: 55.06,
+  GBP: 65.8,
+  CAD: 36.1,
+  AUD: 33.51,
+  CHF: 58.2,
+  JPY: 0.34,
+  KRW: 0.036,
+  SEK: 4.78,
+  NOK: 4.66,
+  DKK: 7.38,
+};
+
+export function getPaywallPrices(currency: CurrencyCode, customTryPerUnit?: number) {
+  if (currency === 'TRY') {
+    return { ...PAYWALL_TRY_PRICES };
   }
+  const rate =
+    customTryPerUnit && Number.isFinite(customTryPerUnit) && customTryPerUnit > 0
+      ? customTryPerUnit
+      : FALLBACK_TRY_RATES[currency];
+  const convert = (tryAmount: number) => {
+    const raw = tryAmount / rate;
+    if (currency === 'JPY' || currency === 'KRW') {
+      return Math.round(raw);
+    }
+    return Math.round(raw * 100) / 100;
+  };
+  return {
+    weekly: convert(PAYWALL_TRY_PRICES.weekly),
+    monthly: convert(PAYWALL_TRY_PRICES.monthly),
+    yearly: convert(PAYWALL_TRY_PRICES.yearly),
+  };
 }
 
 interface I18nContextValue {
