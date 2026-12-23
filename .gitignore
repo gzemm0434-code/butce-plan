@@ -36,9 +36,13 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated native folders
+# generated native folders (CNG / Prebuild)
 /ios
+ios/
 /android
+android/
+Podfile.lock
+**/Podfile.lock
 build/
 *.aab
 *.apk
