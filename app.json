@@ -14,7 +14,7 @@
       "backgroundColor": "#6D28D9"
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.mobilcuzdanim.app",
       "config": {
         "usesNonExemptEncryption": false
