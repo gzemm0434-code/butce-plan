@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   StyleSheet,
   Text,
@@ -24,6 +25,11 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { TransactionDetailScreen } from './src/screens/TransactionDetailScreen';
 import {
+  cancelAllDebtNotificationsAsync,
+  subscribeToDebtNotificationTaps,
+  syncDebtNotificationsAsync,
+} from './src/services/notifications';
+import {
   getProStatusFromStore,
   initPurchases,
   subscribeToCustomerInfoUpdates,
@@ -33,13 +39,15 @@ import type { AppOverlay, MainTab } from './src/types/finance';
 
 const AppShell: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { hydrated, profile, syncProStatus } = useFinance();
-  const { t } = useI18n();
+  const { hydrated, profile, debts, syncProStatus, setNotificationsEnabled } = useFinance();
+  const { language, t } = useI18n();
   const prevOnboardingRef = useRef<boolean | null>(null);
+  const prevDebtIdsRef = useRef<Set<string> | null>(null);
 
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showPaywall, setShowPaywall] = useState(false);
   const [overlay, setOverlay] = useState<AppOverlay | null>(null);
+  const [notifRefreshTick, setNotifRefreshTick] = useState(0);
 
   useEffect(() => {
     if (!profile.onboardingCompleted) {
@@ -48,6 +56,67 @@ const AppShell: React.FC = () => {
       setShowPaywall(false);
     }
   }, [profile.onboardingCompleted]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        setNotifRefreshTick((tick) => tick + 1);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!profile.onboardingCompleted) {
+      prevDebtIdsRef.current = new Set();
+      void cancelAllDebtNotificationsAsync();
+      return;
+    }
+
+    const currentIds = new Set(debts.map((d) => d.id));
+    const hasNewDebt =
+      prevDebtIdsRef.current !== null && debts.some((d) => !prevDebtIdsRef.current!.has(d.id));
+    prevDebtIdsRef.current = currentIds;
+
+    let active = true;
+    (async () => {
+      const res = await syncDebtNotificationsAsync({
+        enabled: profile.notificationsEnabled,
+        debts,
+        currency: profile.currency,
+        lang: language,
+        privacyMode: profile.privacyMode,
+        requestPermission: hasNewDebt,
+      });
+      if (active && hasNewDebt && res.permission === 'denied') {
+        setNotificationsEnabled(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [
+    hydrated,
+    profile.onboardingCompleted,
+    profile.notificationsEnabled,
+    profile.currency,
+    profile.privacyMode,
+    debts,
+    language,
+    notifRefreshTick,
+    setNotificationsEnabled,
+  ]);
+
+  useEffect(() => {
+    if (!hydrated || !profile.onboardingCompleted) return;
+    return subscribeToDebtNotificationTaps(() => {
+      setShowPaywall(false);
+      setOverlay(null);
+      setActiveTab('debts');
+    });
+  }, [hydrated, profile.onboardingCompleted]);
 
   useEffect(() => {
     if (!hydrated) return;

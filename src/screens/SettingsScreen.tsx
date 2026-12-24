@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -26,6 +27,10 @@ import {
   type CurrencyCode,
   type LanguageCode,
 } from '../i18n';
+import {
+  cancelAllDebtNotificationsAsync,
+  ensureNotificationPermissionsAsync,
+} from '../services/notifications';
 import { colors, shadow } from '../theme/colors';
 import { formatAmountInput, numberToAmountInput, parseAmountInput } from '../utils/amountInput';
 import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL, openExternalUrl } from '../utils/legal';
@@ -47,7 +52,7 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
     profile,
     updateProfile,
     togglePrivacyMode,
-    toggleNotifications,
+    setNotificationsEnabled,
     resetAllData,
   } = useFinance();
   const curMeta = useMemo(() => getCurrencyMeta(profile.currency), [profile.currency]);
@@ -55,6 +60,7 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
+  const [updatingNotifications, setUpdatingNotifications] = useState(false);
   const [confirmSheet, setConfirmSheet] = useState<{
     title: string;
     message: string;
@@ -142,6 +148,40 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
         { label: t('confirm_resetBtn'), variant: 'primary', onPress: resetAllData },
       ],
     });
+  };
+
+  const handleNotificationsToggle = async (nextEnabled: boolean) => {
+    if (!nextEnabled) {
+      setNotificationsEnabled(false);
+      void cancelAllDebtNotificationsAsync();
+      return;
+    }
+
+    setUpdatingNotifications(true);
+    try {
+      const permission = await ensureNotificationPermissionsAsync(true, language);
+      if (permission === 'granted') {
+        setNotificationsEnabled(true);
+      } else {
+        setNotificationsEnabled(false);
+        setConfirmSheet({
+          title: t('notif_permissionTitle'),
+          message: t('notif_permissionMsg'),
+          actions: [
+            { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
+            {
+              label: t('notif_openSettingsBtn'),
+              variant: 'primary',
+              onPress: () => {
+                void Linking.openSettings().catch(() => {});
+              },
+            },
+          ],
+        });
+      }
+    } finally {
+      setUpdatingNotifications(false);
+    }
   };
 
   return (
@@ -294,7 +334,8 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
             </View>
             <Switch
               value={profile.notificationsEnabled}
-              onValueChange={toggleNotifications}
+              onValueChange={(nextEnabled) => void handleNotificationsToggle(nextEnabled)}
+              disabled={updatingNotifications}
               trackColor={{ false: '#E2DEEC', true: colors.primary }}
               thumbColor={colors.white}
             />

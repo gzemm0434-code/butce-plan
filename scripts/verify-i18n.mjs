@@ -168,7 +168,7 @@ console.log('\nSample Translation Audit (13 Locales):');
 for (const code of expectedLocales) {
   const d = dicts[code];
   console.log(
-    `  ${code.padEnd(2)} | ${d.appName} | ${d.settings_languagePickerTitle} | ${d.txDetail_editBtn} | ${d.common_retry}`
+    `  ${code.padEnd(2)} | ${d.appName} | ${d.settings_languagePickerTitle} | ${d.txDetail_editBtn} | ${d.notif_debtStartTitle} | ${d.common_retry}`
   );
 }
 
@@ -423,8 +423,187 @@ if (!fs.existsSync(debtCfgPath)) {
   }
 }
 
+// Verify debt notification planner & native service guards
+const debtNotifUtilPath = path.join(root, 'src', 'utils', 'debtNotifications.ts');
+const notifServicePath = path.join(root, 'src', 'services', 'notifications.ts');
+if (!fs.existsSync(debtNotifUtilPath)) {
+  console.error('[ERROR] Missing src/utils/debtNotifications.ts');
+  errors++;
+}
+if (!fs.existsSync(notifServicePath)) {
+  console.error('[ERROR] Missing src/services/notifications.ts');
+  errors++;
+} else {
+  const notifServiceSrc = fs.readFileSync(notifServicePath, 'utf8');
+  if (!notifServiceSrc.includes('SchedulableTriggerInputTypes.DATE')) {
+    console.error('[ERROR] src/services/notifications.ts must use SchedulableTriggerInputTypes.DATE');
+    errors++;
+  }
+  if (!notifServiceSrc.includes('setNotificationHandler')) {
+    console.error('[ERROR] src/services/notifications.ts must configure setNotificationHandler');
+    errors++;
+  }
+  if (!notifServiceSrc.includes('debt_reminder')) {
+    console.error('[ERROR] src/services/notifications.ts must tag reminders with debt_reminder scope');
+    errors++;
+  }
+}
+
+const appJson = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+const plugins = Array.isArray(appJson?.expo?.plugins) ? appJson.expo.plugins : [];
+const hasNotifPlugin = plugins.some((p) => p === 'expo-notifications' || (Array.isArray(p) && p[0] === 'expo-notifications'));
+if (hasNotifPlugin) {
+  console.error('[ERROR] app.json plugins must not include expo-notifications in SDK 54 (it unconditionally adds aps-environment on iOS)');
+  errors++;
+}
+const localNotifPluginPath = path.join(root, 'plugins', 'withLocalNotificationsOnly.js');
+if (!fs.existsSync(localNotifPluginPath)) {
+  console.error('[ERROR] Missing plugins/withLocalNotificationsOnly.js');
+  errors++;
+}
+const hasLocalNotifPlugin = plugins.some(
+  (p) => p === './plugins/withLocalNotificationsOnly.js' || (Array.isArray(p) && p[0] === './plugins/withLocalNotificationsOnly.js')
+);
+if (!hasLocalNotifPlugin) {
+  console.error('[ERROR] app.json plugins must include ./plugins/withLocalNotificationsOnly.js to strip aps-environment');
+  errors++;
+}
+
+function isSameCalendarDay(a, b) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+function getOneDayBeforeAtNine(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 9, 0, 0, 0);
+}
+function buildScheduleMirror(debt) {
+  const total = Math.max(1, debt.totalInstallments);
+  const amount = total > 0 ? debt.totalAmount / total : debt.totalAmount;
+  const parsed = new Date(debt.startDate || debt.createdAt);
+  const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const out = [];
+  for (let i = 0; i < total; i++) {
+    const mo = base.getMonth() + i;
+    const yr = base.getFullYear() + Math.floor(mo / 12);
+    const mn = ((mo % 12) + 12) % 12;
+    const day = Math.min(Math.max(1, debt.dueDay), daysInMonth(yr, mn));
+    out.push({ number: i + 1, dueDate: new Date(yr, mn, day, 9, 0, 0, 0), amount, paid: i < debt.paidInstallments });
+  }
+  return out;
+}
+function buildDebtNotificationPlanMirror(debts, ref, maxCount = 60) {
+  const reminders = [];
+  const refTime = ref.getTime();
+  for (const debt of debts) {
+    const total = Math.max(1, debt.totalInstallments);
+    if (debt.paidInstallments >= total) continue;
+    let startFire = null;
+    if (debt.paidInstallments === 0 && debt.startDate) {
+      const ps = new Date(debt.startDate);
+      if (!Number.isNaN(ps.getTime())) {
+        const startTarget = new Date(ps.getFullYear(), ps.getMonth(), ps.getDate(), 9, 0, 0, 0);
+        const sf = getOneDayBeforeAtNine(startTarget);
+        if (sf.getTime() > refTime) {
+          startFire = sf;
+          reminders.push({ debtId: debt.id, kind: 'debt_start', installmentNumber: 1, fireDate: sf });
+        }
+      }
+    }
+    for (const inst of buildScheduleMirror(debt)) {
+      if (inst.paid) continue;
+      const fire = getOneDayBeforeAtNine(inst.dueDate);
+      if (fire.getTime() <= refTime) continue;
+      if (inst.number === 1 && startFire && isSameCalendarDay(fire, startFire)) continue;
+      reminders.push({ debtId: debt.id, kind: 'installment_due', installmentNumber: inst.number, fireDate: fire });
+    }
+  }
+  reminders.sort((a, b) => {
+    const td = a.fireDate.getTime() - b.fireDate.getTime();
+    if (td !== 0) return td;
+    if (a.kind !== b.kind) return a.kind === 'debt_start' ? -1 : 1;
+    const idd = a.debtId.localeCompare(b.debtId);
+    if (idd !== 0) return idd;
+    return a.installmentNumber - b.installmentNumber;
+  });
+  return reminders.slice(0, Math.max(0, maxCount));
+}
+
+const notifRef = new Date(2026, 11, 24, 12, 0, 0, 0);
+// 1. Distinct startDate (Jan 10) and dueDay (15)
+const distinctPlan = buildDebtNotificationPlanMirror(
+  [{ id: 'd1', totalAmount: 12000, totalInstallments: 2, paidInstallments: 0, dueDay: 15, startDate: new Date(2027, 0, 10, 12).toISOString(), createdAt: notifRef.toISOString() }],
+  notifRef
+);
+if (
+  distinctPlan.length !== 3 ||
+  distinctPlan[0].kind !== 'debt_start' || !isSameCalendarDay(distinctPlan[0].fireDate, new Date(2027, 0, 9)) ||
+  distinctPlan[1].kind !== 'installment_due' || distinctPlan[1].installmentNumber !== 1 || !isSameCalendarDay(distinctPlan[1].fireDate, new Date(2027, 0, 14)) ||
+  distinctPlan[2].kind !== 'installment_due' || distinctPlan[2].installmentNumber !== 2 || !isSameCalendarDay(distinctPlan[2].fireDate, new Date(2027, 1, 14))
+) {
+  console.error('[ERROR] Notification plan distinct startDate/dueDay failed:', distinctPlan);
+  errors++;
+}
+// 2. Same-day startDate and installment #1 (pending debt starting Jan 15, dueDay 15) -> deduplicated
+const sameDayPlan = buildDebtNotificationPlanMirror(
+  [{ id: 'd2', totalAmount: 6000, totalInstallments: 2, paidInstallments: 0, dueDay: 15, startDate: new Date(2027, 0, 15, 9).toISOString(), createdAt: notifRef.toISOString() }],
+  notifRef
+);
+if (
+  sameDayPlan.length !== 2 ||
+  sameDayPlan[0].kind !== 'debt_start' || !isSameCalendarDay(sameDayPlan[0].fireDate, new Date(2027, 0, 14)) ||
+  sameDayPlan[1].kind !== 'installment_due' || sameDayPlan[1].installmentNumber !== 2 || !isSameCalendarDay(sameDayPlan[1].fireDate, new Date(2027, 1, 14))
+) {
+  console.error('[ERROR] Notification plan same-day dedup failed:', sameDayPlan);
+  errors++;
+}
+// 3. Calendar rollovers (Jan 1 2027 -> Dec 31 2026, Mar 1 2027 -> Feb 28 2027, Mar 1 2028 -> Feb 29 2028)
+const r1 = getOneDayBeforeAtNine(new Date(2027, 0, 1, 9));
+const r2 = getOneDayBeforeAtNine(new Date(2027, 2, 1, 9));
+const r3 = getOneDayBeforeAtNine(new Date(2028, 2, 1, 9));
+if (
+  !isSameCalendarDay(r1, new Date(2026, 11, 31)) || r1.getHours() !== 9 ||
+  !isSameCalendarDay(r2, new Date(2027, 1, 28)) ||
+  !isSameCalendarDay(r3, new Date(2028, 1, 29))
+) {
+  console.error('[ERROR] Notification calendar rollover failed:', { r1, r2, r3 });
+  errors++;
+}
+// 4. Paid installments skipped & completed debt emits 0
+const paidAndDonePlan = buildDebtNotificationPlanMirror(
+  [
+    { id: 'd3', totalAmount: 9000, totalInstallments: 3, paidInstallments: 2, dueDay: 15, startDate: new Date(2026, 10, 15, 9).toISOString(), createdAt: notifRef.toISOString() },
+    { id: 'd4', totalAmount: 5000, totalInstallments: 2, paidInstallments: 2, dueDay: 15, startDate: new Date(2027, 0, 15, 9).toISOString(), createdAt: notifRef.toISOString() },
+  ],
+  notifRef
+);
+if (paidAndDonePlan.length !== 1 || paidAndDonePlan[0].debtId !== 'd3' || paidAndDonePlan[0].installmentNumber !== 3) {
+  console.error('[ERROR] Notification plan paid/completed filter failed:', paidAndDonePlan);
+  errors++;
+}
+// 5. Past fire dates skipped (Dec 24 12:00 > Dec 24 09:00)
+const pastPlan = buildDebtNotificationPlanMirror(
+  [{ id: 'd5', totalAmount: 1000, totalInstallments: 1, paidInstallments: 0, dueDay: 25, startDate: new Date(2026, 11, 25, 9).toISOString(), createdAt: notifRef.toISOString() }],
+  notifRef
+);
+if (pastPlan.length !== 0) {
+  console.error('[ERROR] Notification plan past fireDate skip failed:', pastPlan);
+  errors++;
+}
+// 6. Multi-loan cap at 60 sorted chronologically ascending
+const cappedPlan = buildDebtNotificationPlanMirror(
+  [
+    { id: 'loanA', totalAmount: 60000, totalInstallments: 60, paidInstallments: 0, dueDay: 20, startDate: new Date(2027, 0, 20, 9).toISOString(), createdAt: notifRef.toISOString() },
+    { id: 'loanB', totalAmount: 36000, totalInstallments: 36, paidInstallments: 0, dueDay: 10, startDate: new Date(2027, 0, 10, 9).toISOString(), createdAt: notifRef.toISOString() },
+  ],
+  notifRef
+);
+const isSortedAsc = cappedPlan.every((item, idx) => idx === 0 || cappedPlan[idx - 1].fireDate.getTime() <= item.fireDate.getTime());
+if (cappedPlan.length !== 60 || !isSortedAsc || cappedPlan[0].debtId !== 'loanB') {
+  console.error('[ERROR] Notification plan 60-cap or chronological sort failed:', { len: cappedPlan.length, isSortedAsc, first: cappedPlan[0] });
+  errors++;
+}
+
 if (errors > 0) {
   console.error(`\nFAILED with ${errors} error(s).`);
   process.exit(1);
 }
-console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), zero Tier 1 wording, brand names, zero Alert.alert, UI/services scan, amountInput formatting/parsing, salary sync, static release guards, paywall copy, debtLocaleOptions, and payment-day logic verified!`);
+console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), zero Tier 1 wording, brand names, zero Alert.alert, UI/services scan, amountInput formatting/parsing, salary sync, debt notification planner & guards, static release guards, paywall copy, debtLocaleOptions, and payment-day logic verified!`);

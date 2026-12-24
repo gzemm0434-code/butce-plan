@@ -254,7 +254,7 @@ export const tr = {
   settings_privacyTitle: 'Tutarları Gizle',
   settings_privacyDesc: 'Ana sayfa ve raporlardaki parasal değerleri gizler.',
   settings_notificationsTitle: 'Ödeme Hatırlatıcıları',
-  settings_notificationsDesc: 'Maaş ve borç vade günleri için bildirim tercihini saklar.',
+  settings_notificationsDesc: 'Borç başlangıcı ve taksit ödemelerinden 1 gün önce bildirim gönderir.',
   settings_sectionData: 'Veri ve Uygulama',
   settings_resetAllTitle: 'Tüm Verileri Sıfırla',
   settings_resetAllDesc: 'Tüm profil, işlem ve borç kayıtlarını temizler.',
@@ -457,6 +457,14 @@ export const tr = {
   paywall_pricesUnavailable: 'App Store fiyatları şu anda yüklenemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.',
   paywall_yearlyAutoRenewNoTrial: 'Abonelik {{price}} / yıl olarak otomatik yenilenir.',
   paywall_noteNoTrial: 'Ödeme, satın alma onayında Apple Hesabınızdan tahsil edilir. Mevcut dönem bitmeden en az 24 saat önce iptal edilmezse abonelik otomatik yenilenir. Aboneliğinizi App Store Hesap Ayarları bölümünden yönetebilirsiniz.',
+  notif_channelName: 'Borç ve Taksit Hatırlatıcıları',
+  notif_debtStartTitle: 'Borç Başlangıcı Yarın',
+  notif_debtStartBody: '{{name}} borcunun taksit başlangıç tarihi yarın ({{amount}}).',
+  notif_installmentDueTitle: 'Taksit Ödemesi Yarın',
+  notif_installmentDueBody: '{{name}} için {{num}}/{{total}} taksit ödemesi yarın ({{amount}}).',
+  notif_permissionTitle: 'Bildirim İzni Gerekli',
+  notif_permissionMsg: 'Borç başlangıcı ve taksit hatırlatmalarını alabilmek için cihaz ayarlarından bildirim izni verin.',
+  notif_openSettingsBtn: 'Ayarları Aç',
 };
 export type TranslationKey = keyof typeof tr;
 export type TranslationMap = Record<TranslationKey, string>;

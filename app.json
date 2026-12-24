@@ -44,7 +44,8 @@
       }
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "./plugins/withLocalNotificationsOnly.js"
     ]
   }
 }

@@ -6,12 +6,12 @@
 
 - **Marka & Logo:** `Mobil Cuzdanim` (özel mor `m` + pembe noktalı ikon ve uygulama içi `AppLogo` bileşeni)
 - **Paket / Bundle ID:** `com.mobilcuzdanim.app` (`slug`: `morbutce`, `owner`: `gizemm04`)
-- **Teknoloji Yığını:** Expo SDK 54, React Native 0.81, React 19, TypeScript 5.9, `expo-font`, `expo-system-ui`, `expo-linear-gradient`, `react-native-safe-area-context`, `@react-native-async-storage/async-storage`, `react-native-svg`, `@expo/vector-icons`
+- **Teknoloji Yığını:** Expo SDK 54, React Native 0.81, React 19, TypeScript 5.9, `expo-font`, `expo-notifications`, `expo-system-ui`, `expo-linear-gradient`, `react-native-safe-area-context`, `@react-native-async-storage/async-storage`, `react-native-svg`, `@expo/vector-icons`
 - **Tasarım Dili:** Mor gradyan (`#8970C2` → `#522C8F`), yumuşak lavanta vurgular (`#F1ECF9`), beyaz kart yüzeyleri (`#FFFFFF`), gelir için yeşil (`#22A06B`), gider için mercan kırmızısı (`#DF5065`).
 - **Onay & Soru Kartları (`ConfirmSheetModal`):** Sistem `Alert.alert` pencereleri yerine tüm uygulamada marka renkleriyle uyumlu lavanta (`#F3EFFA`, `borderRadius: 28`, `#E5DCF4` çerçeve) merkezli onay ve uyarı kartı kullanılır (`#E3DCEB` İptal + `#6D52A5` Ana Aksiyon).
 - **Güvenli Alan (Safe Area) Desteği:** Tüm ekranlar `useSafeAreaInsets` ve `ScrollView` / `KeyboardAvoidingView` ile üst durum çubuğu ve alt gezinme çubuğuna çakışmayacak şekilde yapılandırılmıştır.
 - **Veri Saklama:** Tüm kullanıcı profili, işlemler, borçlar, dil ve tercih ayarları cihazda yerel olarak (`AsyncStorage`) saklanır. Yeni işlem eklendiğinde mevcut son harcamalar veya bekleyen işlemler kesinlikle silinmez.
-- **Çoklu Dil Desteği (Tier 1 + Türkçe):** Toplam **13 dil** desteklenir ve Ayarlar ekranından (veya Kurulum Adım 1'den) anlık olarak değiştirilebilir:
+- **Çoklu Dil Desteği:** Toplam **13 dil** desteklenir ve Ayarlar ekranından (veya Kurulum Adım 1'den) anlık olarak değiştirilebilir:
   - Türkçe (`tr`), English (`en`), Deutsch (`de`), Français (`fr`), Español (`es`), Italiano (`it`), Nederlands (`nl`), Svenska (`sv`), Norsk (`nb`), Dansk (`da`), 日本語 (`ja`), 한국어 (`ko`), Português (`pt`).
 
 ---
@@ -102,6 +102,7 @@
 | **Borç Ekle** | Ücretsiz sürümde en fazla **1 güncel borç ve 1 bekleyen borç** eklenebilir; her iki kota da doluysa `ConfirmSheetModal` ile Paywall önerir. |
 | **Dile Duyarlı Kredi Türü & Banka Listeleri** | `src/config/debtLocaleOptions.ts` üzerinden 13 desteklenen dilin her birinde ülkeye özgü 6 kredi türü ve 7–8 popüler banka (+ en sonda yerelleştirilmiş `Diğer / Other`) listelenir; dil değiştiğinde seçili değerler otomatik sıfırlanır. |
 | **Bekleyen Borç Toggle (Yeni Borç)** | Açık olduğunda **Başlangıç Tarihi** seçme alanı **gizlenir**; kayıt sırasında gelecek tarih otomatik hesaplanır. |
+| **Yerel Borç & Taksit Bildirimleri** | Bildirimler açıkken borç başlangıç tarihinden **1 gün önce saat 09:00'da** ve ödenmemiş her taksit ödeme tarihinden **1 gün önce saat 09:00'da** yerel bildirim planlanır (`src/utils/debtNotifications.ts` + `src/services/notifications.ts`). Aynı gün çakışan başlangıç ve 1. taksit için tek bildirim üretilir, tamamlanan borç/taksitler atlanır ve iOS'un 64 bildirim sınırını aşmamak için en yakın **60** hatırlatıcı sıralı olarak kurulur. Gizlilik modu açıksa tutarlar kilit ekranında maskelenir; bildirime dokunulunca doğrudan **Borçlar** sekmesi açılır. |
 | **Tek Tıkla Geri Al (`↩`)** | Onay modalı çıkarmadan son ödenen taksiti **anında** geri alır. |
 | **Salt Okunur Taksit Planı (`Plan`)** | Plan modalı **yalnızca görüntüleme** amaçlıdır; satırlara dokunarak ödeme durumu değiştirilemez. Ödeme yalnızca borç kartındaki **`+ 1 Taksit Öde`** butonuyla yapılır (tutar 2 ondalığa yuvarlanarak gidere eklenir). |
 | **Tamamlanan Borç Durumu** | Tüm taksitler ödendiğinde yeşil **`Tamamlandı`** rozeti gösterilir; `+ 1 Taksit Öde` ve `↩` gizlenir, **yalnızca `Plan` (salt okunur) ve `Sil` aktif kalır**. |
@@ -112,6 +113,7 @@
 ### 3.11. Ayarlar & Profil Ekranı
 - Profil avatarı olarak **`AppLogo`** gösterilir.
 - **Maaş Güncelleme Senkronizasyonu:** Maaş tutarı veya maaş günü güncellendiğinde mevcut **Bekleyen İşlemler** içindeki maaş kaydının hem tutarı hem ödeme günü otomatik olarak güncellenir.
+- **Ödeme Hatırlatıcıları Anahtarı:** `notificationsEnabled` ayarı doğrudan `expo-notifications` ile bağlıdır. Açıldığında OS bildirim izni kontrol edilir/istenir (Android 13+ için önce `debt-reminders` kanalı oluşturulur); izin reddedilirse anahtar kapalı kalır ve `ConfirmSheetModal` ile cihaz ayarlarını açma seçeneği sunulur. Kapatıldığında veya veriler sıfırlandığında planlanan tüm `debt_reminder` bildirimleri anında iptal edilir.
 - **Dil Seçici:** Başlık yalnızca **`Dil Seçin`** (13 dilin yerel karşılığı) olarak gösterilir.
 - **Sade Veri Yönetimi:** `Örnek Verileri Yükle` ve `Çıkış Yap` butonları kaldırılmıştır; yalnızca marka temalı **`ConfirmSheetModal`** ile onaylanan **`Verileri Varsayılana Sıfırla`** butonu bulunur ve tüm verileri (`AsyncStorage` dahil) temizleyerek kullanıcıyı doğrudan ilk kurulum ekranına yönlendirir.
 - **Yasal Bilgiler** kartında **Gizlilik Politikası** (`https://sites.google.com/view/mobilcuzdanim/home-page`) ve **Kullanım Şartları** (Apple Standard EULA: `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) dış bağlantıları yer alır.
@@ -125,14 +127,14 @@
 | **Ana Sayfa** | Bütçe özeti, son harcamalar, bekleyen işlemler ve örnek kartlar |
 | **İstatistikler** | KPI kartları, aylık çizgi grafik, Pro kilitli kategori dağılımı |
 | **Borçlar** | Borç & taksit kartları, salt okunur taksit planı, örnek kartlar, Pro kilitli ay takvimi |
-| **Ayarlar** | Profil, maaş senkronizasyonu, `Dil Seçin`, para birimi, gizlilik, verileri sıfırlama |
+| **Ayarlar** | Profil, maaş senkronizasyonu, `Dil Seçin`, para birimi, gizlilik, bildirimler, verileri sıfırlama |
 
 ---
 
 ## 5. Derleme, Kalite Kontrol ve iOS Yayına Hazırlık
-- **`app.json`:** `name`: `"Mobil Cuzdanim"`, `slug`: `"morbutce"`, `owner`: `"gizemm04"`, `extra.eas.projectId`: `"e208e2c0-84ec-44b4-ac8c-2de669804b2c"`, `android.package`: `"com.mobilcuzdanim.app"`, `ios.bundleIdentifier`: `"com.mobilcuzdanim.app"`, `ios.config.usesNonExemptEncryption`: `false`, `ios.infoPlist.ITSAppUsesNonExemptEncryption`: `false`, `ios.infoPlist.CFBundleDisplayName`: `"Mobil Cuzdanim"` (`appVersionSource: "remote"` kullanıldığı için yerel `ios.buildNumber` alanı kaldırılmıştır).
+- **`app.json`:** `name`: `"Mobil Cuzdanim"`, `slug`: `"morbutce"`, `owner`: `"gizemm04"`, `extra.eas.projectId`: `"e208e2c0-84ec-44b4-ac8c-2de669804b2c"`, `android.package`: `"com.mobilcuzdanim.app"`, `ios.bundleIdentifier`: `"com.mobilcuzdanim.app"`, `ios.config.usesNonExemptEncryption`: `false`, `ios.infoPlist.ITSAppUsesNonExemptEncryption`: `false`, `ios.infoPlist.CFBundleDisplayName`: `"Mobil Cuzdanim"` (`appVersionSource: "remote"` kullanıldığı için yerel `ios.buildNumber` alanı kaldırılmıştır). `expo-notifications@~0.32.17` yalnızca yerel bildirimler için kullanıldığından `app.json` `plugins` dizisine eklenmez (modüller autolinking ile bağlanır); ayrıca prebuild sırasında otomatik eklenen `aps-environment` yetkisini temizlemek için `./plugins/withLocalNotificationsOnly.js` eklentisi tanımlıdır ve EAS provisioning profile `HNGXVHZGP8` ile uyumluluk korunur.
 - **RevenueCat (`react-native-purchases@11.1.1`):** CocoaPods (`PurchasesHybridCommon 20.16.0`) ve Expo SDK 54 / RN `0.81.5` uyumlu sürüm kullanılır. Uygulama açılışında `process.env.EXPO_PUBLIC_RC_IOS_KEY` ile başlatılır (`src/services/purchases.ts`), `CustomerInfo` dinleyicisiyle abonelik durumu ve aktif plan (`weekly` / `monthly` / `yearly`) canlı senkronize edilir; canlı `default` offering paketleri (`$rc_weekly`, `$rc_monthly`, `$rc_annual`) doğrulanmıştır.
 - **İkon & Görseller:** `assets/icon.png` (1024×1024 opak RGB), `assets/logo.png`, `assets/splash-icon.png`, `assets/adaptive-icon.png`, `assets/favicon.png`.
 - **`eas.json`:** `package.json` ile aynı ana klasörde; `development`, `preview` ve `production` profillerinin **tamamında** `"android": { "buildType": "apk" }`, `build.production.autoIncrement: true`, `submit.production.ios.ascAppId: "6851261579"` ve `submit.production.ios.appleTeamId: "G24SB62KJ4"` tanımlıdır.
-- **Doğrulama:** `npx expo-doctor`, `npx tsc --noEmit`, `node scripts/verify-i18n.mjs` (13 dil × 416 anahtar, sıfır `Tier 1`, `debtLocaleOptions.ts`, sıfır `Alert.alert`, `amountInput` ve maaş senkronizasyon testleri, statik sürüm korumaları), `npx expo export --platform ios` ve `npx expo prebuild --platform ios --clean --no-install` (dry run).
+- **Doğrulama:** `npx expo-doctor`, `npx tsc --noEmit`, `node scripts/verify-i18n.mjs` (13 dil × 424 anahtar, sıfır `Tier 1`, `debtLocaleOptions.ts`, sıfır `Alert.alert`, `amountInput`, maaş senkronizasyonu ve borç bildirimi planlama testleri, statik sürüm korumaları), `npx expo-modules-autolinking resolve --platform ios|android`, `npx expo export --platform ios` ve `npx expo prebuild --platform ios --clean --no-install` (dry run, `aps-environment` yokluğu doğrulaması).
 - **Android APK:** Release `.aab` paketi Google `bundletool --mode=universal` ile tek parça `.apk` dosyasına dönüştürülür, `zipalign` ile hizalanır ve Android `debug.keystore` kullanılarak `apksigner` ile imzalanır (`MobilCuzdanim-universal-signed.apk`).

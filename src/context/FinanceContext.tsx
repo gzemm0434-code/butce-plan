@@ -82,6 +82,7 @@ interface FinanceContextValue {
   updateProfile: (patch: Partial<UserProfile>) => void;
   togglePrivacyMode: () => void;
   toggleNotifications: () => void;
+  setNotificationsEnabled: (enabled: boolean) => void;
   activatePro: (plan: ProPlan) => void;
   syncProStatus: (isPro: boolean, plan?: ProPlan) => void;
   addTransaction: (input: AddTransactionInput) => void;
@@ -243,6 +244,16 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ...prev,
           profile: { ...prev.profile, notificationsEnabled: !prev.profile.notificationsEnabled },
         }));
+      },
+
+      setNotificationsEnabled: (enabled) => {
+        setState((prev) => {
+          if (prev.profile.notificationsEnabled === enabled) return prev;
+          return {
+            ...prev,
+            profile: { ...prev.profile, notificationsEnabled: enabled },
+          };
+        });
       },
 
       activatePro: (plan) => {
