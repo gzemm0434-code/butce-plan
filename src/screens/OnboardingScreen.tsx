@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   KeyboardAvoidingView,
@@ -26,6 +26,7 @@ import {
 } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { IncomeType } from '../types/finance';
+import { formatAmountInput, numberToAmountInput, parseAmountInput } from '../utils/amountInput';
 import { computeNextSalaryDate, isPaymentDayPassedThisMonth } from '../utils/finance';
 
 interface Props {
@@ -41,7 +42,13 @@ export const OnboardingScreen: React.FC<Props> = ({ onFinished }) => {
   const [step, setStep] = useState(1);
   const [fullName, setFullName] = useState(profile.fullName);
   const [currency, setCurrency] = useState<CurrencyCode>(profile.currency);
-  const [salaryText, setSalaryText] = useState(String(profile.monthlySalary || 50000));
+  const [salaryText, setSalaryText] = useState(() =>
+    numberToAmountInput(
+      profile.monthlySalary || 50000,
+      language,
+      getCurrencyMeta(profile.currency).decimals
+    )
+  );
   const [incomeType, setIncomeType] = useState<IncomeType>(profile.incomeType);
   const [salaryDayText, setSalaryDayText] = useState(String(profile.salaryDay || 6));
   const [error, setError] = useState('');
@@ -50,6 +57,17 @@ export const OnboardingScreen: React.FC<Props> = ({ onFinished }) => {
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
 
   const curMeta = useMemo(() => getCurrencyMeta(currency), [currency]);
+  const prevLangRef = useRef<LanguageCode>(language);
+
+  useEffect(() => {
+    if (prevLangRef.current !== language) {
+      const numeric = parseAmountInput(salaryText, prevLangRef.current);
+      prevLangRef.current = language;
+      if (numeric > 0) {
+        setSalaryText(numberToAmountInput(numeric, language, curMeta.decimals));
+      }
+    }
+  }, [language, curMeta.decimals, salaryText]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -63,11 +81,10 @@ export const OnboardingScreen: React.FC<Props> = ({ onFinished }) => {
     return () => sub.remove();
   }, [step]);
 
-  const parsedSalary = useMemo(() => {
-    const cleaned = salaryText.replace(/[^0-9.,]/g, '').replace(',', '.');
-    const val = parseFloat(cleaned);
-    return Number.isFinite(val) ? val : 0;
-  }, [salaryText]);
+  const parsedSalary = useMemo(
+    () => parseAmountInput(salaryText, language),
+    [salaryText, language]
+  );
 
   const parsedSalaryDay = useMemo(() => {
     const cleaned = salaryDayText.replace(/[^0-9]/g, '');
@@ -158,7 +175,7 @@ export const OnboardingScreen: React.FC<Props> = ({ onFinished }) => {
   const handleCurrencySelect = (nextCur: CurrencyCode) => {
     setCurrency(nextCur);
     const meta = getCurrencyMeta(nextCur);
-    setSalaryText(String(meta.defaultSalary));
+    setSalaryText(numberToAmountInput(meta.defaultSalary, language, meta.decimals));
   };
 
   return (
@@ -297,7 +314,9 @@ export const OnboardingScreen: React.FC<Props> = ({ onFinished }) => {
                   <TextInput
                     value={salaryText}
                     onChangeText={(val) => {
-                      setSalaryText(val);
+                      setSalaryText((prev) =>
+                        formatAmountInput(val, language, curMeta.decimals, prev)
+                      );
                       if (error) setError('');
                     }}
                     keyboardType="decimal-pad"
@@ -317,7 +336,7 @@ export const OnboardingScreen: React.FC<Props> = ({ onFinished }) => {
                       ]}
                       activeOpacity={0.75}
                       onPress={() => {
-                        setSalaryText(String(preset));
+                        setSalaryText(numberToAmountInput(preset, language, curMeta.decimals));
                         setError('');
                       }}
                     >

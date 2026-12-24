@@ -16,7 +16,6 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mobilcuzdanim.app",
-      "buildNumber": "1",
       "config": {
         "usesNonExemptEncryption": false
       },

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -33,6 +33,14 @@ export const CalendarModal: React.FC<Props> = ({
   const initial = selectedDate ?? new Date();
   const [viewYear, setViewYear] = useState(initial.getFullYear());
   const [viewMonth, setViewMonth] = useState(initial.getMonth());
+
+  useEffect(() => {
+    if (visible) {
+      const target = selectedDate ?? new Date();
+      setViewYear(target.getFullYear());
+      setViewMonth(target.getMonth());
+    }
+  }, [visible, selectedDate]);
 
   const today = useMemo(() => new Date(), []);
 

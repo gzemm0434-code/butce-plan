@@ -68,6 +68,10 @@ for (const code of expectedLocales) {
       console.error(`[ERROR] ${code}.${key} still references old brand name: ${val}`);
       errors++;
     }
+    if (/tier\s*-?\s*1/i.test(val)) {
+      console.error(`[ERROR] ${code}.${key} still contains Tier 1 wording: ${val}`);
+      errors++;
+    }
     const basePh = getPlaceholders(dicts.tr[key]);
     const locPh = getPlaceholders(val);
     if (basePh !== locPh) {
@@ -101,8 +105,13 @@ for (const code of expectedLocales) {
   }
 }
 
-// Check UI source files for hardcoded Turkish characters and legacy Alert.alert calls
-const uiDirs = [path.join(root, 'src', 'screens'), path.join(root, 'src', 'components'), path.join(root, 'App.tsx')];
+// Check UI & services source files for hardcoded Turkish characters and legacy Alert.alert calls
+const uiDirs = [
+  path.join(root, 'src', 'screens'),
+  path.join(root, 'src', 'components'),
+  path.join(root, 'src', 'services'),
+  path.join(root, 'App.tsx'),
+];
 const turkishCharsRe = /[ğşçıöüĞŞÇİÖÜ]/;
 
 function scanFile(filePath) {
@@ -159,11 +168,11 @@ console.log('\nSample Translation Audit (13 Locales):');
 for (const code of expectedLocales) {
   const d = dicts[code];
   console.log(
-    `  ${code.padEnd(2)} | ${d.appName} | ${d.settings_title} | ${d.debts_completedBadge} | ${d.confirm_resetTitle}`
+    `  ${code.padEnd(2)} | ${d.appName} | ${d.settings_languagePickerTitle} | ${d.txDetail_editBtn} | ${d.common_retry}`
   );
 }
 
-// Verify computeNextSalaryDate and buildPaymentDayTransactions logic directly
+// Verify computeNextSalaryDate, buildPaymentDayTransactions, and computeUpdatedPendingSalaryDate
 function daysInMonth(y, m) {
   return new Date(y, m + 1, 0).getDate();
 }
@@ -172,11 +181,28 @@ function computeNextSalaryDate(salaryDay, ref) {
   const y = ref.getFullYear();
   const m = ref.getMonth();
   const curDay = Math.min(safeDay, daysInMonth(y, m));
-  if (curDay > ref.getDate()) return new Date(y, m, curDay);
+  if (curDay > ref.getDate()) return new Date(y, m, curDay, 9, 0, 0, 0);
   const nm = m + 1;
   const ny = nm > 11 ? y + 1 : y;
   const norm = nm % 12;
-  return new Date(ny, norm, Math.min(safeDay, daysInMonth(ny, norm)));
+  return new Date(ny, norm, Math.min(safeDay, daysInMonth(ny, norm)), 9, 0, 0, 0);
+}
+function computeUpdatedPendingSalaryDate(existingIsoDate, newSalaryDay, hasCurrentMonthCompletedSalary, ref) {
+  const safeDay = Math.min(31, Math.max(1, Math.floor(newSalaryDay)));
+  if (hasCurrentMonthCompletedSalary) {
+    const refYear = ref.getFullYear();
+    const refMonth = ref.getMonth();
+    const existing = new Date(existingIsoDate);
+    const hasValidFutureMonth =
+      !Number.isNaN(existing.getTime()) &&
+      (existing.getFullYear() > refYear ||
+        (existing.getFullYear() === refYear && existing.getMonth() > refMonth));
+    const targetYear = hasValidFutureMonth ? existing.getFullYear() : refMonth === 11 ? refYear + 1 : refYear;
+    const targetMonth = hasValidFutureMonth ? existing.getMonth() : (refMonth + 1) % 12;
+    const clampedDay = Math.min(safeDay, daysInMonth(targetYear, targetMonth));
+    return new Date(targetYear, targetMonth, clampedDay, 9, 0, 0, 0).toISOString();
+  }
+  return computeNextSalaryDate(safeDay, ref).toISOString();
 }
 function buildPaymentDayTransactions(paymentDay, ref) {
   const safeDay = Math.min(31, Math.max(1, Math.floor(paymentDay)));
@@ -235,22 +261,129 @@ if (
   errors++;
 }
 
-// Verify Paywall TRY -> USD / EUR conversion sanity (at fallback rates 51.47 and 55.06)
-const round2 = (n) => Math.round(n * 100) / 100;
-const usdExpected = [round2(199.99 / 51.47), round2(599.99 / 51.47), round2(2999.99 / 51.47)];
-const eurExpected = [round2(199.99 / 55.06), round2(599.99 / 55.06), round2(2999.99 / 55.06)];
-if (usdExpected[0] !== 3.89 || usdExpected[1] !== 11.66 || usdExpected[2] !== 58.29) {
-  console.error('[ERROR] USD fallback conversion mismatch:', usdExpected);
+// Pending salary sync date tests (ref: Dec 24, 2026)
+const refNow = new Date(2026, 11, 24);
+const syncWithCompleted = new Date(
+  computeUpdatedPendingSalaryDate(new Date(2027, 0, 6, 9).toISOString(), 18, true, refNow)
+);
+if (syncWithCompleted.getFullYear() !== 2027 || syncWithCompleted.getMonth() !== 0 || syncWithCompleted.getDate() !== 18) {
+  console.error('[ERROR] Pending salary sync with completed current-month salary failed:', syncWithCompleted);
   errors++;
 }
-if (eurExpected[0] !== 3.63 || eurExpected[1] !== 10.9 || eurExpected[2] !== 54.49) {
-  console.error('[ERROR] EUR fallback conversion mismatch:', eurExpected);
+const syncUpcomingNoCompleted = new Date(
+  computeUpdatedPendingSalaryDate(new Date(2027, 0, 6, 9).toISOString(), 28, false, refNow)
+);
+if (syncUpcomingNoCompleted.getFullYear() !== 2026 || syncUpcomingNoCompleted.getMonth() !== 11 || syncUpcomingNoCompleted.getDate() !== 28) {
+  console.error('[ERROR] Pending salary sync upcoming day without completed salary failed:', syncUpcomingNoCompleted);
+  errors++;
+}
+const syncPastNoCompleted = new Date(
+  computeUpdatedPendingSalaryDate(new Date(2026, 11, 28, 9).toISOString(), 10, false, refNow)
+);
+if (syncPastNoCompleted.getFullYear() !== 2027 || syncPastNoCompleted.getMonth() !== 0 || syncPastNoCompleted.getDate() !== 10) {
+  console.error('[ERROR] Pending salary sync passed day without completed salary failed:', syncPastNoCompleted);
+  errors++;
+}
+
+// Verify amountInput.ts exists and mirror-test core formatting & parsing cases
+const amountUtilPath = path.join(root, 'src', 'utils', 'amountInput.ts');
+if (!fs.existsSync(amountUtilPath)) {
+  console.error('[ERROR] Missing src/utils/amountInput.ts');
+  errors++;
+}
+const SEPS = {
+  tr: { thousands: '.', decimal: ',' },
+  en: { thousands: ',', decimal: '.' },
+  fr: { thousands: ' ', decimal: ',' },
+  ja: { thousands: ',', decimal: '.' },
+};
+function formatAmt(raw, lang, maxDecimals = 2, prev = '') {
+  if (!raw) return '';
+  const { thousands, decimal } = SEPS[lang];
+  const group = (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, thousands);
+  if (maxDecimals <= 0) return group(raw.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '').slice(0, 12));
+  const alt = decimal === ',' ? '.' : ',';
+  const prevHasDec = prev.includes(decimal);
+  const isDel = prev.length > 0 && raw.length < prev.length;
+  let splitIdx = raw.indexOf(decimal);
+  if (splitIdx === -1 && !prevHasDec) {
+    if (raw === `${prev}${alt}` && prev.length > 0) splitIdx = raw.length - 1;
+    else if (raw === alt) return `0${decimal}`;
+    else if (!isDel && raw.includes(alt)) {
+      const p = raw.split(alt);
+      if (p.length === 2 && p[1].length >= 1 && p[1].length <= maxDecimals && /^[0-9]+$/.test(p[0].replace(/\s/g, '')) && /^[0-9]+$/.test(p[1]) && !(alt === thousands && p[1].length === 3)) {
+        splitIdx = raw.indexOf(alt);
+      }
+    }
+  }
+  if (splitIdx === -1) return group(raw.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '').slice(0, 12));
+  const intDigits = raw.slice(0, splitIdx).replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '').slice(0, 12) || '0';
+  const decDigits = raw.slice(splitIdx + 1).replace(/[^0-9]/g, '').slice(0, maxDecimals);
+  return `${group(intDigits)}${decimal}${decDigits}`;
+}
+function parseAmt(str, lang) {
+  if (!str) return 0;
+  const { thousands, decimal } = SEPS[lang];
+  let c = str.trim();
+  c = thousands === ' ' ? c.replace(/[\s\u00A0\u202F]+/g, '') : c.replace(new RegExp(thousands.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '');
+  if (decimal !== '.') c = c.replace(new RegExp(decimal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '.');
+  c = c.replace(/[^0-9.]/g, '');
+  const idx = c.indexOf('.');
+  if (idx !== -1) c = c.slice(0, idx + 1) + c.slice(idx + 1).replace(/\./g, '');
+  return !c || c === '.' ? 0 : parseFloat(c);
+}
+const amtCases = [
+  ['tr', '1000', 2, '', '1.000', 1000],
+  ['tr', '1.250,50', 2, '', '1.250,50', 1250.5],
+  ['tr', '1.00', 2, '1.000', '100', 100],
+  ['tr', '1.000.', 2, '1.000', '1.000,', 1000],
+  ['en', '1000.50', 2, '', '1,000.50', 1000.5],
+  ['fr', '1000,50', 2, '', '1 000,50', 1000.5],
+  ['ja', '10000', 0, '', '10,000', 10000],
+];
+for (const [lang, raw, maxDec, prev, expFmt, expNum] of amtCases) {
+  const gotFmt = formatAmt(raw, lang, maxDec, prev);
+  const gotNum = parseAmt(gotFmt, lang);
+  if (gotFmt !== expFmt || gotNum !== expNum) {
+    console.error(`[ERROR] amountInput test failed (${lang} "${raw}"): got "${gotFmt}" (${gotNum}), expected "${expFmt}" (${expNum})`);
+    errors++;
+  }
+}
+
+// Static regression guards for finalized release rules
+const paywallSrc = fs.readFileSync(path.join(root, 'src', 'screens', 'PaywallScreen.tsx'), 'utf8');
+if (/paywall_continueFree|frankfurter\.app|'fallback'|"fallback"/.test(paywallSrc)) {
+  console.error('[ERROR] PaywallScreen.tsx still contains removed Continue Free button, frankfurter.app, or fallback purchase logic');
+  errors++;
+}
+
+const debtsSrc = fs.readFileSync(path.join(root, 'src', 'screens', 'DebtsScreen.tsx'), 'utf8');
+if (/toggleInstallmentPaid/.test(debtsSrc)) {
+  console.error('[ERROR] DebtsScreen.tsx must not call toggleInstallmentPaid (plan modal must be read-only)');
+  errors++;
+}
+
+const settingsSrc = fs.readFileSync(path.join(root, 'src', 'screens', 'SettingsScreen.tsx'), 'utf8');
+if (/loadSampleData|restartOnboarding|settings_logoutBtn|settings_loadSample/.test(settingsSrc)) {
+  console.error('[ERROR] SettingsScreen.tsx still contains removed sample data or logout references');
+  errors++;
+}
+
+const purchasesSrc = fs.readFileSync(path.join(root, 'src', 'services', 'purchases.ts'), 'utf8');
+for (const pkgId of ['$rc_weekly', '$rc_monthly', '$rc_annual']) {
+  if (!purchasesSrc.includes(pkgId)) {
+    console.error(`[ERROR] src/services/purchases.ts is missing package resolution for ${pkgId}`);
+    errors++;
+  }
+}
+if (/'fallback'|"fallback"/.test(purchasesSrc)) {
+  console.error('[ERROR] src/services/purchases.ts must not contain fallback purchase bypass');
   errors++;
 }
 
 // Verify no locale still contains legacy demo wording in Paywall activation/note strings
 for (const code of expectedLocales) {
-  for (const key of ['paywall_activatedMsg', 'paywall_note']) {
+  for (const key of ['paywall_activatedMsg', 'paywall_note', 'paywall_noteNoTrial']) {
     const val = dicts[code][key];
     if (/demo|démo|デモ|데모/i.test(val)) {
       console.error(`[ERROR] ${code}.${key} still contains demo wording: ${val}`);
@@ -294,5 +427,4 @@ if (errors > 0) {
   console.error(`\nFAILED with ${errors} error(s).`);
   process.exit(1);
 }
-console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), brand names, zero Alert.alert, UI scan, paywall copy, debtLocaleOptions, salary-date, payment-day & Paywall FX math verified!`);
-
+console.log(`\nPASS: All ${expectedLocales.length} locales (${baseKeys.length} keys each), zero Tier 1 wording, brand names, zero Alert.alert, UI/services scan, amountInput formatting/parsing, salary sync, static release guards, paywall copy, debtLocaleOptions, and payment-day logic verified!`);

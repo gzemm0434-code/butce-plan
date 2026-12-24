@@ -20,6 +20,7 @@ import { useFinance } from '../context/FinanceContext';
 import { getCurrencyMeta, useI18n } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { DebtCategory } from '../types/finance';
+import { formatAmountInput, parseAmountInput } from '../utils/amountInput';
 import { FREE_LIMIT_ACTIVE_DEBTS, FREE_LIMIT_PENDING_DEBTS, isFutureDate } from '../utils/finance';
 
 interface Props {
@@ -85,11 +86,10 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
     }
   }, [language, localeDebtConfig]);
 
-  const parsedTotal = useMemo(() => {
-    const cleaned = totalText.replace(/[^0-9.,]/g, '').replace(',', '.');
-    const val = parseFloat(cleaned);
-    return Number.isFinite(val) ? val : 0;
-  }, [totalText]);
+  const parsedTotal = useMemo(
+    () => parseAmountInput(totalText, language),
+    [totalText, language]
+  );
 
   const parsedInst = useMemo(() => {
     const cleaned = installmentsText.replace(/[^0-9]/g, '');
@@ -361,7 +361,9 @@ export const AddDebtScreen: React.FC<Props> = ({ onClose, onOpenPaywall }) => {
                 <TextInput
                   value={totalText}
                   onChangeText={(v) => {
-                    setTotalText(v);
+                    setTotalText((prev) =>
+                      formatAmountInput(v, language, curMeta.decimals, prev)
+                    );
                     if (error) setError('');
                   }}
                   keyboardType="decimal-pad"

@@ -1,5 +1,4 @@
-import type { CurrencyCode, LanguageCode, TranslationKey } from '../i18n';
-import { translate } from '../i18n';
+import type { TranslationKey } from '../i18n';
 import type { Debt, DebtStatus, Transaction, TransactionCategory, TransactionType } from '../types/finance';
 
 export const FREE_LIMIT_ACTIVE_DEBTS = 1;
@@ -120,6 +119,35 @@ export function isPaymentDayPassedThisMonth(paymentDay: number, referenceDate = 
   const safeDay = Math.min(31, Math.max(1, Math.floor(paymentDay)));
   const currentMonthDay = Math.min(safeDay, daysInMonth(referenceDate.getFullYear(), referenceDate.getMonth()));
   return currentMonthDay < referenceDate.getDate();
+}
+
+export function computeUpdatedPendingSalaryDate(
+  existingIsoDate: string,
+  newSalaryDay: number,
+  hasCurrentMonthCompletedSalary: boolean,
+  referenceDate = new Date()
+): string {
+  const safeDay = Math.min(31, Math.max(1, Math.floor(newSalaryDay)));
+  if (hasCurrentMonthCompletedSalary) {
+    const refYear = referenceDate.getFullYear();
+    const refMonth = referenceDate.getMonth();
+    const existing = new Date(existingIsoDate);
+    const hasValidFutureMonth =
+      !Number.isNaN(existing.getTime()) &&
+      (existing.getFullYear() > refYear ||
+        (existing.getFullYear() === refYear && existing.getMonth() > refMonth));
+
+    const targetYear = hasValidFutureMonth
+      ? existing.getFullYear()
+      : refMonth === 11
+      ? refYear + 1
+      : refYear;
+    const targetMonth = hasValidFutureMonth ? existing.getMonth() : (refMonth + 1) % 12;
+    const clampedDay = Math.min(safeDay, daysInMonth(targetYear, targetMonth));
+    return new Date(targetYear, targetMonth, clampedDay, 9, 0, 0, 0).toISOString();
+  }
+
+  return computeNextSalaryDate(safeDay, referenceDate).toISOString();
 }
 
 export function buildPaymentDayTransactions(
@@ -340,121 +368,3 @@ export function daysUntilDue(dueDay: number, referenceDate = new Date()): number
   return dim - today + dueDay;
 }
 
-export function getCurrencyScale(currency: CurrencyCode): number {
-  switch (currency) {
-    case 'TRY':
-      return 1;
-    case 'JPY':
-      return 8;
-    case 'KRW':
-      return 75;
-    case 'SEK':
-    case 'NOK':
-      return 0.8;
-    case 'DKK':
-      return 0.6;
-    default:
-      return 0.1;
-  }
-}
-
-export function createSampleData(
-  currency: CurrencyCode,
-  salaryDay: number,
-  lang: LanguageCode
-): { transactions: Transaction[]; debts: Debt[] } {
-  const now = new Date();
-  const scale = getCurrencyScale(currency);
-  const roundAmt = (val: number) =>
-    currency === 'JPY' || currency === 'KRW'
-      ? Math.round((val * scale) / 100) * 100
-      : Math.round(val * scale);
-
-  const dayAgo = (days: number) => {
-    const d = new Date(now);
-    d.setDate(now.getDate() - days);
-    return d.toISOString();
-  };
-
-  const monthAhead = (months: number, day: number) => {
-    const totalMonth = now.getMonth() + months;
-    const y = now.getFullYear() + Math.floor(totalMonth / 12);
-    const m = ((totalMonth % 12) + 12) % 12;
-    return new Date(y, m, Math.min(day, daysInMonth(y, m)), 9, 0, 0, 0).toISOString();
-  };
-
-  const nextSalary = computeNextSalaryDate(salaryDay, now).toISOString();
-
-  const transactions: Transaction[] = [
-    {
-      id: generateId('tx'),
-      title: translate(lang, 'sample_salary'),
-      category: 'salary',
-      type: 'income',
-      amount: roundAmt(54800),
-      date: dayAgo(2),
-      pending: false,
-    },
-    {
-      id: generateId('tx'),
-      title: translate(lang, 'cat_rent'),
-      category: 'rent',
-      type: 'expense',
-      amount: roundAmt(25000),
-      date: dayAgo(1),
-      pending: false,
-    },
-    {
-      id: generateId('tx'),
-      title: translate(lang, 'sample_groceries'),
-      category: 'groceries',
-      type: 'expense',
-      amount: roundAmt(3200),
-      date: dayAgo(4),
-      pending: false,
-    },
-    {
-      id: generateId('tx'),
-      title: translate(lang, 'sample_salary'),
-      category: 'salary',
-      type: 'income',
-      amount: roundAmt(50000),
-      date: nextSalary,
-      pending: true,
-    },
-  ];
-
-  const dueCard = Math.min(28, Math.max(1, (now.getDate() + 5) % 28 || 28));
-  const debts: Debt[] = [
-    {
-      id: generateId('debt'),
-      name: translate(lang, 'sample_debtCard'),
-      bankName: translate(lang, 'sample_bank'),
-      description: translate(lang, 'cat_groceries'),
-      category: 'credit_card',
-      totalAmount: roundAmt(16000),
-      totalInstallments: 6,
-      paidInstallments: 2,
-      dueDay: dueCard,
-      startDate: dayAgo(30),
-      pending: false,
-      createdAt: dayAgo(60),
-    },
-    {
-      id: generateId('debt'),
-      name: translate(lang, 'sample_debtPersonal'),
-      bankName: translate(lang, 'sample_bank'),
-      description: translate(lang, 'loanType_mortgage'),
-      category: 'loan',
-      totalAmount: roundAmt(16000),
-      totalInstallments: 12,
-      paidInstallments: 0,
-      dueDay: 16,
-      startDate: monthAhead(2, 16),
-      pending: true,
-      createdAt: dayAgo(2),
-    },
-  ];
-
-  return { transactions, debts };
-}

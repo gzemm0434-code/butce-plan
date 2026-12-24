@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -15,9 +15,11 @@ import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
 import { useFinance } from '../context/FinanceContext';
 import { getPaywallPrices, useI18n } from '../i18n';
 import {
-  getStorePrices,
+  fetchStoreOfferings,
+  isNativeStorePlatform,
   purchaseSubscriptionPlan,
   restoreSubscriptionPurchases,
+  type StoreOfferingSnapshot,
 } from '../services/purchases';
 import { colors, shadow } from '../theme/colors';
 import type { ProPlan } from '../types/finance';
@@ -33,84 +35,134 @@ interface FeedbackModalState {
   closeOnOk?: boolean;
 }
 
+const EMPTY_OFFERING: StoreOfferingSnapshot = {
+  loaded: false,
+  prices: {},
+  rawPrices: {},
+  yearlyHasFreeTrial: false,
+};
+
 export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
   const insets = useSafeAreaInsets();
   const { t, formatCurrency } = useI18n();
-  const { profile, activatePro } = useFinance();
+  const { profile, activatePro, syncProStatus } = useFinance();
+  const isIosStore = isNativeStorePlatform();
+  const mountedRef = useRef(true);
+
   const [selectedPlan, setSelectedPlan] = useState<ProPlan>(profile.proPlan ?? 'yearly');
   const [feedbackModal, setFeedbackModal] = useState<FeedbackModalState | null>(null);
-  const [liveTryPerUnit, setLiveTryPerUnit] = useState<number | undefined>(undefined);
-  const [storePrices, setStorePrices] = useState<Partial<Record<ProPlan, string>>>({});
+  const [offeringsSnapshot, setOfferingsSnapshot] = useState<StoreOfferingSnapshot>(EMPTY_OFFERING);
+  const [loadingPrices, setLoadingPrices] = useState<boolean>(isIosStore);
   const [submitting, setSubmitting] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
+  const loadOfferings = useCallback(async () => {
+    if (!isIosStore) {
+      setLoadingPrices(false);
+      return;
+    }
+    setLoadingPrices(true);
+    try {
+      const snapshot = await fetchStoreOfferings();
+      if (mountedRef.current) {
+        setOfferingsSnapshot(snapshot);
+      }
+    } catch {
+      if (mountedRef.current) {
+        setOfferingsSnapshot({ ...EMPTY_OFFERING, error: 'fetch_failed' });
+      }
+    } finally {
+      if (mountedRef.current) {
+        setLoadingPrices(false);
+      }
+    }
+  }, [isIosStore]);
+
   useEffect(() => {
-    let active = true;
-    getStorePrices()
-      .then((res) => {
-        if (active && Object.keys(res).length > 0) {
-          setStorePrices(res);
-        }
-      })
-      .catch(() => {
-        // Fallback to formatted FX-converted prices
-      });
+    mountedRef.current = true;
+    void loadOfferings();
     return () => {
-      active = false;
+      mountedRef.current = false;
     };
-  }, []);
+  }, [loadOfferings]);
 
-  useEffect(() => {
-    setLiveTryPerUnit(undefined);
-    if (profile.currency === 'TRY') return;
-
-    const controller = new AbortController();
-    fetch(`https://api.frankfurter.app/latest?from=TRY&to=${profile.currency}`, {
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { rates?: Record<string, number> } | null) => {
-        const foreignPerTry = data?.rates?.[profile.currency];
-        if (typeof foreignPerTry === 'number' && Number.isFinite(foreignPerTry) && foreignPerTry > 0) {
-          setLiveTryPerUnit(1 / foreignPerTry);
-        }
-      })
-      .catch(() => {
-        // Keep offline fallback rate
-      });
-
-    return () => controller.abort();
-  }, [profile.currency]);
-
-  const prices = useMemo(
-    () => getPaywallPrices(profile.currency, liveTryPerUnit),
-    [profile.currency, liveTryPerUnit]
+  const offlinePreviewPrices = useMemo(
+    () => getPaywallPrices(profile.currency),
+    [profile.currency]
   );
 
-  const weeklyPriceLabel = storePrices.weekly ?? formatCurrency(prices.weekly, profile.currency);
-  const monthlyPriceLabel = storePrices.monthly ?? formatCurrency(prices.monthly, profile.currency);
-  const yearlyPriceLabel = storePrices.yearly ?? formatCurrency(prices.yearly, profile.currency);
+  const weeklyPriceLabel = isIosStore
+    ? offeringsSnapshot.prices.weekly ?? (loadingPrices ? '...' : '—')
+    : formatCurrency(offlinePreviewPrices.weekly, profile.currency);
+
+  const monthlyPriceLabel = isIosStore
+    ? offeringsSnapshot.prices.monthly ?? (loadingPrices ? '...' : '—')
+    : formatCurrency(offlinePreviewPrices.monthly, profile.currency);
+
+  const yearlyPriceLabel = isIosStore
+    ? offeringsSnapshot.prices.yearly ?? (loadingPrices ? '...' : '—')
+    : formatCurrency(offlinePreviewPrices.yearly, profile.currency);
+
+  const yearlyHasTrial = isIosStore
+    ? offeringsSnapshot.loaded && offeringsSnapshot.yearlyHasFreeTrial
+    : false;
+
+  const yearlySavingsLabel = useMemo(() => {
+    if (!isIosStore) {
+      return t('paywall_yearlySavings');
+    }
+    const yearlyRaw = offeringsSnapshot.rawPrices.yearly;
+    if (!yearlyRaw || yearlyRaw <= 0) {
+      return undefined;
+    }
+    const baselineAnnual = offeringsSnapshot.rawPrices.weekly
+      ? offeringsSnapshot.rawPrices.weekly * 52
+      : offeringsSnapshot.rawPrices.monthly
+      ? offeringsSnapshot.rawPrices.monthly * 12
+      : 0;
+    if (baselineAnnual <= yearlyRaw) {
+      return undefined;
+    }
+    const pct = Math.round((1 - yearlyRaw / baselineAnnual) * 100);
+    if (pct <= 0) return undefined;
+    return t('paywall_yearlySavings').replace(/\d+/, String(pct));
+  }, [isIosStore, offeringsSnapshot.rawPrices, t]);
+
+  const pricesUnavailableOnIos = isIosStore && !loadingPrices && !offeringsSnapshot.loaded;
+  const purchaseDisabled =
+    submitting || restoring || (isIosStore && (loadingPrices || !offeringsSnapshot.loaded));
+
+  const yearlyDisclosure = useMemo(() => {
+    if (isIosStore && !offeringsSnapshot.loaded) {
+      return undefined;
+    }
+    return yearlyHasTrial
+      ? t('paywall_yearlyRenewalDisclosure', { price: yearlyPriceLabel })
+      : t('paywall_yearlyAutoRenewNoTrial', { price: yearlyPriceLabel });
+  }, [isIosStore, offeringsSnapshot.loaded, yearlyHasTrial, yearlyPriceLabel, t]);
 
   const handleSubscribe = async () => {
-    if (submitting || restoring) return;
+    if (purchaseDisabled) return;
     setSubmitting(true);
     try {
-      const result = await purchaseSubscriptionPlan(selectedPlan);
-      if (result === 'purchased' || result === 'fallback') {
-        activatePro(selectedPlan);
+      const outcome = await purchaseSubscriptionPlan(selectedPlan);
+      if (outcome.status === 'purchased') {
+        activatePro(outcome.plan ?? selectedPlan);
         setFeedbackModal({
           title: t('paywall_activatedTitle'),
           message: t('paywall_activatedMsg'),
           closeOnOk: true,
         });
-      } else if (result === 'error') {
+      } else if (outcome.status === 'unavailable' || outcome.status === 'error') {
         setFeedbackModal({
           title: t('paywall_purchaseErrorTitle'),
           message: t('paywall_purchaseErrorMsg'),
         });
       }
     } finally {
-      setSubmitting(false);
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -118,27 +170,30 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
     if (submitting || restoring) return;
     setRestoring(true);
     try {
-      const result = await restoreSubscriptionPurchases();
-      if (result === 'restored') {
-        activatePro('yearly');
+      const outcome = await restoreSubscriptionPurchases();
+      if (outcome.status === 'restored') {
+        activatePro(outcome.plan ?? 'yearly');
         setFeedbackModal({
           title: t('paywall_restoreSuccessTitle'),
           message: t('paywall_restoreSuccessMsg'),
           closeOnOk: true,
         });
-      } else if (result === 'error') {
-        setFeedbackModal({
-          title: t('paywall_restoreEmptyTitle'),
-          message: t('paywall_restoreErrorMsg'),
-        });
-      } else {
+      } else if (outcome.status === 'none') {
+        syncProStatus(false);
         setFeedbackModal({
           title: t('paywall_restoreEmptyTitle'),
           message: t('paywall_restoreEmptyMsg'),
         });
+      } else {
+        setFeedbackModal({
+          title: t('paywall_restoreEmptyTitle'),
+          message: t('paywall_restoreErrorMsg'),
+        });
       }
     } finally {
-      setRestoring(false);
+      if (mountedRef.current) {
+        setRestoring(false);
+      }
     }
   };
 
@@ -163,7 +218,14 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
                 <Text style={styles.proBadgeText}>{t('paywall_badge')}</Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.75}>
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={onClose}
+              activeOpacity={0.75}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={t('common_close')}
+            >
               <Ionicons name="close" size={22} color={colors.white} />
             </TouchableOpacity>
           </View>
@@ -178,6 +240,28 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
         </LinearGradient>
 
         <View style={styles.plansWrap}>
+          {loadingPrices ? (
+            <View style={styles.storeStatusCard}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={styles.storeStatusText}>{t('paywall_loadingPrices')}</Text>
+            </View>
+          ) : null}
+
+          {pricesUnavailableOnIos ? (
+            <View style={styles.storeErrorCard}>
+              <Ionicons name="cloud-offline-outline" size={22} color={colors.primaryDark} />
+              <Text style={styles.storeErrorText}>{t('paywall_pricesUnavailable')}</Text>
+              <TouchableOpacity
+                style={styles.retryBtn}
+                activeOpacity={0.8}
+                onPress={() => void loadOfferings()}
+              >
+                <Ionicons name="refresh" size={15} color={colors.white} />
+                <Text style={styles.retryBtnText}>{t('common_retry')}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
           <PlanCard
             selected={selectedPlan === 'weekly'}
             title={t('paywall_weeklyTitle', { price: weeklyPriceLabel })}
@@ -198,23 +282,25 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
             title={t('paywall_yearlyTitle', { price: yearlyPriceLabel })}
             period={t('paywall_yearlyPeriod')}
             badge={t('paywall_bestValue')}
-            trialBadge={t('paywall_yearlyTrial')}
-            disclosure={t('paywall_yearlyRenewalDisclosure', { price: yearlyPriceLabel })}
-            savings={t('paywall_yearlySavings')}
+            trialBadge={yearlyHasTrial ? t('paywall_yearlyTrial') : undefined}
+            disclosure={yearlyDisclosure}
+            savings={yearlySavingsLabel}
             onPress={() => setSelectedPlan('yearly')}
           />
 
           <TouchableOpacity
-            style={[styles.ctaBtn, shadow.card, (submitting || restoring) && styles.btnDisabled]}
+            style={[styles.ctaBtn, shadow.card, purchaseDisabled && styles.btnDisabled]}
             activeOpacity={0.85}
-            disabled={submitting || restoring}
+            disabled={purchaseDisabled}
             onPress={() => void handleSubscribe()}
           >
             {submitting ? (
               <ActivityIndicator color={colors.white} />
             ) : (
               <Text style={styles.ctaText}>
-                {selectedPlan === 'yearly' ? t('paywall_ctaTrial') : t('paywall_ctaSubscribe')}
+                {selectedPlan === 'yearly' && yearlyHasTrial
+                  ? t('paywall_ctaTrial')
+                  : t('paywall_ctaSubscribe')}
               </Text>
             )}
           </TouchableOpacity>
@@ -235,11 +321,9 @@ export const PaywallScreen: React.FC<Props> = ({ onClose }) => {
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.freeBtn} activeOpacity={0.7} onPress={onClose}>
-            <Text style={styles.freeBtnText}>{t('paywall_continueFree')}</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.noteText}>{t('paywall_note')}</Text>
+          <Text style={styles.noteText}>
+            {yearlyHasTrial ? t('paywall_note') : t('paywall_noteNoTrial')}
+          </Text>
 
           <View style={styles.legalRow}>
             <TouchableOpacity
@@ -435,6 +519,53 @@ const styles = StyleSheet.create({
     paddingTop: 26,
     gap: 14,
   },
+  storeStatusCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: colors.lavenderSoft,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  storeStatusText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.primaryDark,
+  },
+  storeErrorCard: {
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F6F2FC',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#D6C8F0',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  storeErrorText: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  retryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 18,
+    marginTop: 2,
+  },
+  retryBtnText: {
+    color: colors.white,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   planCard: {
     backgroundColor: colors.surface,
     borderRadius: 20,
@@ -560,7 +691,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnDisabled: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
   ctaText: {
     color: colors.white,
@@ -583,21 +714,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
-  freeBtn: {
-    paddingVertical: 6,
-    alignItems: 'center',
-  },
-  freeBtnText: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
   noteText: {
     textAlign: 'center',
     fontSize: 11,
     lineHeight: 16,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: 4,
   },
   legalRow: {
     flexDirection: 'row',

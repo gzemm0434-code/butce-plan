@@ -23,42 +23,78 @@ import { PaywallScreen } from './src/screens/PaywallScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { TransactionDetailScreen } from './src/screens/TransactionDetailScreen';
-import { hasActiveProEntitlement, initPurchases } from './src/services/purchases';
+import {
+  getProStatusFromStore,
+  initPurchases,
+  subscribeToCustomerInfoUpdates,
+} from './src/services/purchases';
 import { colors } from './src/theme/colors';
 import type { AppOverlay, MainTab } from './src/types/finance';
 
 const AppShell: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { hydrated, profile, activatePro } = useFinance();
+  const { hydrated, profile, syncProStatus } = useFinance();
   const { t } = useI18n();
-  const entitlementCheckedRef = useRef(false);
+  const prevOnboardingRef = useRef<boolean | null>(null);
 
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showPaywall, setShowPaywall] = useState(false);
   const [overlay, setOverlay] = useState<AppOverlay | null>(null);
 
   useEffect(() => {
-    void initPurchases();
-  }, []);
+    if (!profile.onboardingCompleted) {
+      setActiveTab('home');
+      setOverlay(null);
+      setShowPaywall(false);
+    }
+  }, [profile.onboardingCompleted]);
 
   useEffect(() => {
-    if (!hydrated || entitlementCheckedRef.current) return;
-    entitlementCheckedRef.current = true;
+    if (!hydrated) return;
 
     let active = true;
+    let unsubscribe = () => {};
+
     (async () => {
       const ok = await initPurchases();
       if (!ok || !active) return;
-      const isProActive = await hasActiveProEntitlement();
-      if (active && isProActive && !profile.isPro) {
-        activatePro('yearly');
+
+      unsubscribe = subscribeToCustomerInfoUpdates((status) => {
+        if (active) {
+          syncProStatus(status.isPro, status.plan);
+        }
+      });
+
+      const storeStatus = await getProStatusFromStore();
+      if (active && storeStatus.ok) {
+        syncProStatus(storeStatus.isPro, storeStatus.plan);
       }
     })();
 
     return () => {
       active = false;
+      unsubscribe();
     };
-  }, [hydrated, profile.isPro, activatePro]);
+  }, [hydrated, syncProStatus]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const prev = prevOnboardingRef.current;
+    prevOnboardingRef.current = profile.onboardingCompleted;
+
+    if (prev === false && profile.onboardingCompleted) {
+      let active = true;
+      (async () => {
+        const storeStatus = await getProStatusFromStore();
+        if (active && storeStatus.ok) {
+          syncProStatus(storeStatus.isPro, storeStatus.plan);
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }
+  }, [hydrated, profile.onboardingCompleted, syncProStatus]);
 
   const handleOverlayBack = () => {
     if (!overlay) return false;
@@ -180,6 +216,7 @@ const AppShell: React.FC = () => {
           <TransactionDetailScreen
             transactionId={overlay.transactionId}
             onBack={handleOverlayBack}
+            onOpenPaywall={() => setShowPaywall(true)}
           />
         </>
       );

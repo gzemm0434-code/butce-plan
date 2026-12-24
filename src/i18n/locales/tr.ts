@@ -44,7 +44,7 @@ export const tr = {
   onb1_feature2_title: 'Borç ve Taksit Takibi',
   onb1_feature2_desc: 'Kredi, kredi kartı ve kişisel borçların vadesini kaçırma.',
   onb1_feature3_title: 'Çoklu Dil & Para Birimi',
-  onb1_feature3_desc: 'Türkçe ve Tier 1 ülke dilleriyle dilediğin gibi kullan.',
+  onb1_feature3_desc: '13 dil ve 12 para birimi desteğiyle dilediğin gibi kullan.',
   onb1_languageHint: 'Uygulama Dili',
 
   // Onboarding Step 2
@@ -93,7 +93,6 @@ export const tr = {
   paywall_yearlySavings: '%58 Tasarruf',
   paywall_ctaTrial: '3 Gün Ücretsiz Dene',
   paywall_ctaSubscribe: "Pro'ya Geç",
-  paywall_continueFree: 'Ücretsiz Sürümle Devam Et',
   paywall_activatedTitle: 'Pro Aktif Edildi',
   paywall_activatedMsg: 'Tüm Pro özellikler aktif edildi.',
   paywall_note: 'Ödeme, satın alma onayında veya 3 günlük ücretsiz deneme sonunda Apple Hesabınızdan tahsil edilir. Mevcut dönem bitmeden en az 24 saat önce iptal edilmezse abonelik otomatik yenilenir. Aboneliğinizi App Store Hesap Ayarları bölümünden yönetebilirsiniz.',
@@ -247,7 +246,7 @@ export const tr = {
   settings_proUpgradeDesc: 'Sınırsız taksit ve gelişmiş raporların kilidini aç.',
   settings_sectionLanguage: 'Dil ve Bölge',
   settings_languageTitle: 'Uygulama Dili',
-  settings_languagePickerTitle: 'Dil Seçin (Tier 1 + Türkçe)',
+  settings_languagePickerTitle: 'Dil Seçin',
   settings_languageSearchPlaceholder: 'Dil veya ülke ara...',
   settings_currencyTitle: 'Para Birimi',
   settings_currencyPickerTitle: 'Para Birimi Seçin',
@@ -257,12 +256,6 @@ export const tr = {
   settings_notificationsTitle: 'Ödeme Hatırlatıcıları',
   settings_notificationsDesc: 'Maaş ve borç vade günleri için bildirim tercihini saklar.',
   settings_sectionData: 'Veri ve Uygulama',
-  settings_loadSampleTitle: 'Örnek Verileri Yükle',
-  settings_loadSampleDesc: 'Test amaçlı örnek gelir, gider ve borç ekler.',
-  settings_loadSampleConfirm: 'Mevcut listene örnek finans kayıtları eklensin mi?',
-  settings_loadSampleDone: 'Örnek veriler başarıyla eklendi.',
-  settings_restartOnboardingTitle: 'Kurulumu Tekrarla',
-  settings_restartOnboardingDesc: 'İlk kurulum adımlarını baştan başlatır.',
   settings_resetAllTitle: 'Tüm Verileri Sıfırla',
   settings_resetAllDesc: 'Tüm profil, işlem ve borç kayıtlarını temizler.',
   settings_resetAllConfirm: 'Tüm verilerin kalıcı olarak silinecek. Devam etmek istiyor musun?',
@@ -378,7 +371,7 @@ export const tr = {
   addDebt_paidCount: 'Ödenen Taksit',
   addDebt_startDate: 'Başlangıç Tarihi',
   addDebt_saveBtn: 'Borcu Kaydet',
-  addDebt_placeholderAmount: 'Örn : 6000',
+  addDebt_placeholderAmount: 'Örn : 6.000',
   addDebt_placeholderInst: 'Örn : 12',
   addDebt_placeholderDay: 'Örn : 15',
   addDebt_placeholderPaid: 'Örn : 0',
@@ -422,8 +415,6 @@ export const tr = {
   settings_hideBalances: 'Bakiyeleri Gizle',
   settings_hideBalancesDesc: 'Tüm tutarları yıldızlı (*******) göster',
   settings_resetDefaultBtn: 'Verileri Varsayılana Sıfırla',
-  settings_logoutBtn: 'Çıkış Yap',
-  settings_logoutConfirm: 'Kurulum ekranına dönmek istediğine emin misin?',
 
   // Mobil Cuzdanim v4: Pro locks, limits, samples & themed confirm sheet
   proLock_title: 'Pro Özellik',
@@ -446,7 +437,7 @@ export const tr = {
   debts_completedBadge: 'Tamamlandı',
   debts_completedReadOnly: 'Bu borç tamamlandı. Yalnızca plan görüntülenebilir veya silinebilir.',
   confirm_resetTitle: 'Verileri sıfırla',
-  confirm_resetMsg: 'Tüm veriler varsayılana dönecek',
+  confirm_resetMsg: 'Tüm verilerin silinecek ve kurulum ekranına yönlendirileceksin.',
   confirm_resetBtn: 'Sıfırla',
   confirm_cancelBtn: 'İptal',
   onb4_pastHint: 'Bu ayın maaş günü geçtiği için kayıt sadece ileri tarihli Bekleyen İşlemler listesine eklenecek.',
@@ -459,7 +450,13 @@ export const tr = {
   proLock_monthlyChartDesc: '6 aylık gelir-gider özet grafiğini görüntülemek için Pro plana geçin.',
   limit_activeDebtMsg: 'Ücretsiz planda en fazla 1 adet güncel borç ekleyebilirsiniz. Ekstra borç eklemek için Pro plana geçin.',
   limit_pendingDebtMsg: 'Ücretsiz planda en fazla 1 adet bekleyen borç ekleyebilirsiniz. Ekstra borç eklemek için Pro plana geçin.',
+  // Final release polish & live StoreKit pricing
+  common_retry: 'Tekrar Dene',
+  txDetail_editBtn: 'İşlemi Düzenle',
+  paywall_loadingPrices: 'App Store fiyatları yükleniyor...',
+  paywall_pricesUnavailable: 'App Store fiyatları şu anda yüklenemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.',
+  paywall_yearlyAutoRenewNoTrial: 'Abonelik {{price}} / yıl olarak otomatik yenilenir.',
+  paywall_noteNoTrial: 'Ödeme, satın alma onayında Apple Hesabınızdan tahsil edilir. Mevcut dönem bitmeden en az 24 saat önce iptal edilmezse abonelik otomatik yenilenir. Aboneliğinizi App Store Hesap Ayarları bölümünden yönetebilirsiniz.',
 };
-
 export type TranslationKey = keyof typeof tr;
 export type TranslationMap = Record<TranslationKey, string>;

@@ -58,13 +58,10 @@ export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt, onOpenPaywall }) =
     activatePendingDebt,
     payDebtInstallment,
     undoDebtInstallment,
-    toggleInstallmentPaid,
     deleteDebt,
   } = useFinance();
 
   const now = new Date();
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
   const [monthModalVisible, setMonthModalVisible] = useState(false);
 
   const [calYear, setCalYear] = useState(now.getFullYear());
@@ -664,10 +661,16 @@ export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt, onOpenPaywall }) =
           <TouchableOpacity
             style={styles.actionPill}
             activeOpacity={0.78}
-            onPress={() => setMonthModalVisible(true)}
+            onPress={() => {
+              if (!profile.isPro) {
+                onOpenPaywall();
+                return;
+              }
+              setMonthModalVisible(true);
+            }}
           >
             <Text style={styles.actionPillText}>
-              {formatMonthYear(selectedYear, selectedMonth)}
+              {formatMonthYear(calYear, calMonth)}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1064,14 +1067,7 @@ export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt, onOpenPaywall }) =
               style={styles.planList}
               contentContainerStyle={styles.planListContent}
               renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[styles.planCard, item.paid && styles.planCardPaid]}
-                  activeOpacity={isPlanCompleted ? 1 : 0.75}
-                  disabled={isPlanCompleted}
-                  onPress={() =>
-                    !isPlanCompleted && planDebt && toggleInstallmentPaid(planDebt.id, item.number)
-                  }
-                >
+                <View style={[styles.planCard, item.paid && styles.planCardPaid]}>
                   <View
                     style={[
                       styles.planNumCircle,
@@ -1111,7 +1107,7 @@ export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt, onOpenPaywall }) =
                       {item.paid ? t('debts_statusPaid') : t('debts_statusWaiting')}
                     </Text>
                   </View>
-                </TouchableOpacity>
+                </View>
               )}
             />
           </View>
@@ -1137,14 +1133,14 @@ export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt, onOpenPaywall }) =
             <View style={styles.yearRow}>
               <TouchableOpacity
                 style={styles.yearStepBtn}
-                onPress={() => setSelectedYear((y) => y - 1)}
+                onPress={() => setCalYear((y) => y - 1)}
               >
                 <Ionicons name="chevron-back" size={20} color={colors.primaryDark} />
               </TouchableOpacity>
-              <Text style={styles.yearText}>{selectedYear}</Text>
+              <Text style={styles.yearText}>{calYear}</Text>
               <TouchableOpacity
                 style={styles.yearStepBtn}
-                onPress={() => setSelectedYear((y) => y + 1)}
+                onPress={() => setCalYear((y) => y + 1)}
               >
                 <Ionicons name="chevron-forward" size={20} color={colors.primaryDark} />
               </TouchableOpacity>
@@ -1152,17 +1148,13 @@ export const DebtsScreen: React.FC<Props> = ({ onOpenAddDebt, onOpenPaywall }) =
 
             <View style={styles.monthsGrid}>
               {Array.from({ length: 12 }, (_, idx) => {
-                const active = idx === selectedMonth;
+                const active = idx === calMonth;
                 return (
                   <TouchableOpacity
                     key={idx}
                     style={[styles.monthCell, active && styles.monthCellActive]}
                     onPress={() => {
-                      setSelectedMonth(idx);
-                      if (profile.isPro) {
-                        setCalYear(selectedYear);
-                        setCalMonth(idx);
-                      }
+                      setCalMonth(idx);
                       setMonthModalVisible(false);
                     }}
                   >

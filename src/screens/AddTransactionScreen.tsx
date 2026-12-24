@@ -20,6 +20,7 @@ import { useFinance } from '../context/FinanceContext';
 import { getCurrencyMeta, useI18n } from '../i18n';
 import { colors, shadow } from '../theme/colors';
 import type { TransactionCategory } from '../types/finance';
+import { formatAmountInput, parseAmountInput } from '../utils/amountInput';
 import {
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
@@ -43,7 +44,7 @@ export const AddTransactionScreen: React.FC<Props> = ({
   onOpenPaywall,
 }) => {
   const insets = useSafeAreaInsets();
-  const { t, formatDate } = useI18n();
+  const { language, languageMeta, t, formatDate } = useI18n();
   const { profile, addTransaction, addTransactions } = useFinance();
 
   const isExpense = mode === 'expense';
@@ -78,8 +79,7 @@ export const AddTransactionScreen: React.FC<Props> = ({
 
   const handleSave = () => {
     setError('');
-    const normalized = amountText.replace(/[^0-9.,]/g, '').replace(',', '.');
-    const amount = parseFloat(normalized);
+    const amount = parseAmountInput(amountText, language);
     if (!Number.isFinite(amount) || amount <= 0) {
       setError(t('txModal_errorAmount'));
       return;
@@ -185,11 +185,13 @@ export const AddTransactionScreen: React.FC<Props> = ({
               <TextInput
                 value={amountText}
                 onChangeText={(v) => {
-                  setAmountText(v);
+                  setAmountText((prev) =>
+                    formatAmountInput(v, language, curMeta.decimals, prev)
+                  );
                   if (error) setError('');
                 }}
                 keyboardType="decimal-pad"
-                placeholder="0,00"
+                placeholder={curMeta.decimals === 0 ? '0' : `0${languageMeta.decimalSeparator}00`}
                 placeholderTextColor={colors.textMuted}
                 style={styles.amountInput}
               />

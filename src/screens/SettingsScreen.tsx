@@ -21,11 +21,13 @@ import { useFinance } from '../context/FinanceContext';
 import {
   CURRENCIES,
   LANGUAGES,
+  getCurrencyMeta,
   useI18n,
   type CurrencyCode,
   type LanguageCode,
 } from '../i18n';
 import { colors, shadow } from '../theme/colors';
+import { formatAmountInput, numberToAmountInput, parseAmountInput } from '../utils/amountInput';
 import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL, openExternalUrl } from '../utils/legal';
 
 interface Props {
@@ -40,16 +42,15 @@ const QUICK_CURRENCIES: { code: CurrencyCode; label: string }[] = [
 
 export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
   const insets = useSafeAreaInsets();
-  const { language, languageMeta, setLanguage, t } = useI18n();
+  const { language, languageMeta, setLanguage, t, formatCurrency } = useI18n();
   const {
     profile,
     updateProfile,
     togglePrivacyMode,
     toggleNotifications,
-    loadSampleData,
-    restartOnboarding,
     resetAllData,
   } = useFinance();
+  const curMeta = useMemo(() => getCurrencyMeta(profile.currency), [profile.currency]);
 
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
@@ -61,7 +62,9 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
   } | null>(null);
 
   const [editName, setEditName] = useState(profile.fullName);
-  const [editSalary, setEditSalary] = useState(String(profile.monthlySalary));
+  const [editSalary, setEditSalary] = useState(() =>
+    numberToAmountInput(profile.monthlySalary, language, curMeta.decimals)
+  );
   const [editSalaryDay, setEditSalaryDay] = useState(String(profile.salaryDay));
   const [editError, setEditError] = useState('');
 
@@ -100,7 +103,7 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
 
   const openEditModal = () => {
     setEditName(profile.fullName);
-    setEditSalary(String(profile.monthlySalary));
+    setEditSalary(numberToAmountInput(profile.monthlySalary, language, curMeta.decimals));
     setEditSalaryDay(String(profile.salaryDay));
     setEditError('');
     setEditModalVisible(true);
@@ -112,8 +115,8 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
       setEditError(t('onb2_errorEmpty'));
       return;
     }
-    const salary = parseFloat(editSalary.replace(/[^0-9.,]/g, '').replace(',', '.'));
-    if (!Number.isFinite(salary) || salary < 0) {
+    const salary = parseAmountInput(editSalary, language);
+    if (!Number.isFinite(salary) || salary < 0 || !editSalary.trim()) {
       setEditError(t('onb3_errorInvalid'));
       return;
     }
@@ -130,28 +133,6 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
     setEditModalVisible(false);
   };
 
-  const handleLoadSample = () => {
-    setConfirmSheet({
-      title: t('settings_loadSampleTitle'),
-      message: t('settings_loadSampleConfirm'),
-      actions: [
-        { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
-        {
-          label: t('common_confirm'),
-          variant: 'primary',
-          onPress: () => {
-            loadSampleData(language);
-            setConfirmSheet({
-              title: t('settings_loadSampleTitle'),
-              message: t('settings_loadSampleDone'),
-              actions: [{ label: t('common_ok'), variant: 'primary', onPress: () => {} }],
-            });
-          },
-        },
-      ],
-    });
-  };
-
   const handleResetAll = () => {
     setConfirmSheet({
       title: t('confirm_resetTitle'),
@@ -159,17 +140,6 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
       actions: [
         { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
         { label: t('confirm_resetBtn'), variant: 'primary', onPress: resetAllData },
-      ],
-    });
-  };
-
-  const handleLogout = () => {
-    setConfirmSheet({
-      title: t('settings_logoutBtn'),
-      message: t('settings_logoutConfirm'),
-      actions: [
-        { label: t('confirm_cancelBtn'), variant: 'cancel', onPress: () => {} },
-        { label: t('common_confirm'), variant: 'primary', onPress: restartOnboarding },
       ],
     });
   };
@@ -261,7 +231,12 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
           <View style={styles.settingActionRow}>
             <View style={styles.settingActionTextWrap}>
               <Text style={styles.cardHeading}>{t('settings_salarySettingsTitle')}</Text>
-              <Text style={styles.italicDesc}>{t('settings_salarySettingsDesc')}</Text>
+              <Text style={styles.italicDesc}>
+                {t('settings_salarySummary', {
+                  amount: formatCurrency(profile.monthlySalary, profile.currency, profile.privacyMode),
+                  day: profile.salaryDay,
+                })}
+              </Text>
             </View>
             <TouchableOpacity
               style={styles.lavenderPillBtn}
@@ -324,14 +299,6 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
               thumbColor={colors.white}
             />
           </View>
-
-          <View style={styles.cardDivider} />
-
-          <TouchableOpacity style={styles.sampleRow} activeOpacity={0.75} onPress={handleLoadSample}>
-            <Ionicons name="layers-outline" size={20} color={colors.income} />
-            <Text style={styles.sampleRowText}>{t('settings_loadSampleTitle')}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </TouchableOpacity>
         </View>
 
         {/* Card 4: Legal */}
@@ -363,7 +330,7 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
           </TouchableOpacity>
         </View>
 
-        {/* Bottom Centered Buttons */}
+        {/* Bottom Centered Reset Button */}
         <View style={styles.bottomActions}>
           <TouchableOpacity
             style={[styles.resetPillBtn, shadow.card]}
@@ -371,15 +338,6 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
             onPress={handleResetAll}
           >
             <Text style={styles.resetPillText}>{t('settings_resetDefaultBtn')}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.logoutPillBtn}
-            activeOpacity={0.8}
-            onPress={handleLogout}
-          >
-            <Ionicons name="log-out-outline" size={18} color={colors.primaryDark} />
-            <Text style={styles.logoutPillText}>{t('settings_logoutBtn')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -424,7 +382,10 @@ export const SettingsScreen: React.FC<Props> = ({ onOpenPaywall }) => {
               <Text style={styles.fieldLabel}>{t('onb3_amountLabel')}</Text>
               <TextInput
                 value={editSalary}
-                onChangeText={setEditSalary}
+                onChangeText={(v) => {
+                  setEditSalary((prev) => formatAmountInput(v, language, curMeta.decimals, prev));
+                  if (editError) setEditError('');
+                }}
                 keyboardType="decimal-pad"
                 style={styles.input}
                 placeholderTextColor={colors.textMuted}
@@ -709,21 +670,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     fontStyle: 'italic',
-  },
-  logoutPillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.lavenderSoft,
-    paddingHorizontal: 46,
-    height: 42,
-    borderRadius: 21,
-  },
-  logoutPillText: {
-    color: colors.primaryDark,
-    fontSize: 14,
-    fontWeight: '700',
   },
   versionText: {
     textAlign: 'center',

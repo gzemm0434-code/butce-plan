@@ -15,7 +15,7 @@ import type {
 } from '../types/finance';
 import {
   buildPaymentDayTransactions,
-  createSampleData,
+  computeUpdatedPendingSalaryDate,
   daysInMonth,
   generateId,
   getMonthlyInstallment,
@@ -83,19 +83,18 @@ interface FinanceContextValue {
   togglePrivacyMode: () => void;
   toggleNotifications: () => void;
   activatePro: (plan: ProPlan) => void;
+  syncProStatus: (isPro: boolean, plan?: ProPlan) => void;
   addTransaction: (input: AddTransactionInput) => void;
   addTransactions: (inputs: AddTransactionInput[]) => void;
+  updateTransaction: (id: string, patch: Partial<Omit<Transaction, 'id'>>) => void;
   completePendingTransaction: (id: string) => void;
   deleteTransaction: (id: string) => void;
   addDebt: (input: AddDebtInput) => void;
   activatePendingDebt: (id: string) => void;
   payDebtInstallment: (id: string, recordAsExpense: boolean, lang: LanguageCode) => void;
   undoDebtInstallment: (id: string) => void;
-  toggleInstallmentPaid: (id: string, installmentNumber: number) => void;
   deleteDebt: (id: string) => void;
-  loadSampleData: (lang: LanguageCode) => void;
   resetAllData: () => void;
-  restartOnboarding: () => void;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -180,10 +179,56 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       },
 
       updateProfile: (patch) => {
-        setState((prev) => ({
-          ...prev,
-          profile: { ...prev.profile, ...patch },
-        }));
+        setState((prev) => {
+          const nextProfile: UserProfile = { ...prev.profile, ...patch };
+          const salaryAmountChanged = patch.monthlySalary !== undefined;
+          const salaryDayChanged = patch.salaryDay !== undefined;
+
+          if (!salaryAmountChanged && !salaryDayChanged) {
+            return {
+              ...prev,
+              profile: nextProfile,
+            };
+          }
+
+          const now = new Date();
+          const hasCurrentMonthCompletedSalary = prev.transactions.some((tx) => {
+            if (tx.pending || tx.type !== 'income' || tx.category !== 'salary') return false;
+            const d = new Date(tx.date);
+            return (
+              !Number.isNaN(d.getTime()) &&
+              d.getFullYear() === now.getFullYear() &&
+              d.getMonth() === now.getMonth()
+            );
+          });
+
+          const nextSalary = nextProfile.monthlySalary;
+          const nextSalaryDay = nextProfile.salaryDay;
+
+          const nextTransactions = prev.transactions.map((tx) => {
+            if (!tx.pending || tx.type !== 'income' || tx.category !== 'salary') {
+              return tx;
+            }
+            return {
+              ...tx,
+              amount: salaryAmountChanged && nextSalary > 0 ? nextSalary : tx.amount,
+              date: salaryDayChanged
+                ? computeUpdatedPendingSalaryDate(
+                    tx.date,
+                    nextSalaryDay,
+                    hasCurrentMonthCompletedSalary,
+                    now
+                  )
+                : tx.date,
+            };
+          });
+
+          return {
+            ...prev,
+            profile: nextProfile,
+            transactions: nextTransactions,
+          };
+        });
       },
 
       togglePrivacyMode: () => {
@@ -204,6 +249,17 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setState((prev) => ({
           ...prev,
           profile: { ...prev.profile, isPro: true, proPlan: plan },
+        }));
+      },
+
+      syncProStatus: (isPro, plan) => {
+        setState((prev) => ({
+          ...prev,
+          profile: {
+            ...prev.profile,
+            isPro,
+            proPlan: isPro ? (plan ?? prev.profile.proPlan ?? 'yearly') : undefined,
+          },
         }));
       },
 
@@ -228,6 +284,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setState((prev) => ({
           ...prev,
           transactions: [...created, ...prev.transactions],
+        }));
+      },
+
+      updateTransaction: (id, patch) => {
+        setState((prev) => ({
+          ...prev,
+          transactions: prev.transactions.map((tx) =>
+            tx.id === id ? { ...tx, ...patch, id: tx.id } : tx
+          ),
         }));
       },
 
@@ -286,6 +351,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           const updatedDebts = prev.debts.map((d) =>
             d.id === id ? { ...d, paidInstallments: d.paidInstallments + 1 } : d
           );
+          const roundedInstallment = Math.round(getMonthlyInstallment(target) * 100) / 100;
           const nextTransactions = recordAsExpense
             ? [
                 {
@@ -293,7 +359,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   title: target.name,
                   category: 'debt_loan' as TransactionCategory,
                   type: 'expense' as TransactionType,
-                  amount: getMonthlyInstallment(target),
+                  amount: roundedInstallment,
                   date: new Date().toISOString(),
                   pending: false,
                   note: target.bankName,
@@ -322,22 +388,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }));
       },
 
-      toggleInstallmentPaid: (id, installmentNumber) => {
-        setState((prev) => ({
-          ...prev,
-          debts: prev.debts.map((d) => {
-            if (d.id !== id) return d;
-            // Completed debts are read-only in Plan view
-            if (d.paidInstallments >= d.totalInstallments) return d;
-            const nextPaid =
-              installmentNumber <= d.paidInstallments
-                ? Math.max(0, installmentNumber - 1)
-                : Math.min(d.totalInstallments, installmentNumber);
-            return { ...d, paidInstallments: nextPaid };
-          }),
-        }));
-      },
-
       deleteDebt: (id) => {
         setState((prev) => ({
           ...prev,
@@ -345,26 +395,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }));
       },
 
-      loadSampleData: (lang) => {
-        setState((prev) => {
-          const sample = createSampleData(prev.profile.currency, prev.profile.salaryDay, lang);
-          return {
-            ...prev,
-            transactions: [...sample.transactions, ...prev.transactions],
-            debts: [...sample.debts, ...prev.debts],
-          };
-        });
-      },
-
       resetAllData: () => {
         setState(defaultState);
-      },
-
-      restartOnboarding: () => {
-        setState((prev) => ({
-          ...prev,
-          profile: { ...prev.profile, onboardingCompleted: false },
-        }));
+        void AsyncStorage.removeItem(STORAGE_STATE_KEY).catch(() => {
+          // Ignore storage removal errors
+        });
       },
     };
   }, [state, hydrated]);
